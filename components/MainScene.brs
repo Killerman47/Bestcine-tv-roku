@@ -477,6 +477,7 @@ sub onCatalogLoaded()
         srcLbl = "local"
         if res.configSource <> invalid then srcLbl = res.configSource
         applyRemoteConfigObject(res.remoteConfig, srcLbl)
+        checkAppUpdateAlert(res.remoteConfig)
     end if
     if res.diag <> invalid then
         m.accDiagLbl.text = "Diagnóstico: " + res.diag
@@ -992,6 +993,40 @@ sub applyRemoteConfigObject(cfg as Object, srcLabel as String)
         tokPreview = m.session.token
         if Len(tokPreview) > 12 then tokPreview = Left(tokPreview, 12) + "..."
         m.accServerLbl.text = "Servidor: " + BestCine_GetBaseUrl() + "/" + tokPreview + "  (Config: " + srcLabel + ")"
+    end if
+end sub
+
+' Alerta de nova versao ao abrir o app. Aparece uma vez por abertura e
+' pode ser ignorado; "Nao mostrar" grava a versao e para de aparecer para ela.
+sub checkAppUpdateAlert(cfg as Object)
+    if m.updateAlertShown = true then return
+    if cfg = invalid or cfg.app_version = invalid or type(cfg.app_version) <> "roString" then return
+    remVer = cfg.app_version.Trim()
+    curVer = BestCine_GetAppVersion()
+    if remVer = "" or LCase(remVer) = LCase(curVer) then return
+    sec = CreateObject("roRegistrySection", "BestCineRemote")
+    if sec.Exists("dismissed_version") and sec.Read("dismissed_version") = remVer then return
+    if m.top.dialog <> invalid then return
+    m.updateAlertShown = true
+    m.updateAlertVersion = remVer
+    dlg = CreateObject("roSGNode", "StandardMessageDialog")
+    dlg.title = "Nova versão disponível"
+    msgLinha1 = "Está disponível a versão " + remVer + " do BestCine TV (você está usando a " + curVer + ")."
+    msgLinha2 = "Peça a atualização a quem instalou o app para você."
+    dlg.message = [msgLinha1, "", msgLinha2]
+    dlg.buttons = ["Entendi", "Não mostrar para esta versão"]
+    dlg.ObserveField("buttonSelected", "onAppUpdateAlertBtn")
+    m.activeDialog = dlg
+    m.top.dialog = dlg
+end sub
+
+sub onAppUpdateAlertBtn()
+    btn = m.activeDialog.buttonSelected
+    m.top.dialog = invalid
+    if btn = 1 then
+        sec = CreateObject("roRegistrySection", "BestCineRemote")
+        sec.Write("dismissed_version", m.updateAlertVersion)
+        sec.Flush()
     end if
 end sub
 
