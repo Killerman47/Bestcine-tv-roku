@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="ApiTask" extends="Task">
+    <interface>
+        <field id="action" type="string" />
+        <field id="baseUrl" type="string" value="https://bestcine.dpdns.org" />
+        <field id="deviceCode" type="string" />
+        <field id="token" type="string" />
+        <field id="streamId" type="string" />
+        <field id="mediaType" type="string" />
+        <field id="tmdbId" type="string" />
+        <field id="genreId" type="string" />
+        <field id="searchQuery" type="string" />
+        <field id="m3uUrl" type="string" />
+        <field id="result" type="assocarray" />
+    </interface>
+    <script type="text/brightscript" uri="pkg:/source/SessionUtils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/ApiTask.brs" />
+</component>

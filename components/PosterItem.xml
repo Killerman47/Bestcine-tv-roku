@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="PosterItem" extends="Group">
+    <interface>
+        <field id="itemContent" type="node" onChange="onContentChanged" />
+        <field id="focusPercent" type="float" onChange="onFocusChanged" />
+        <field id="width" type="float" value="310" onChange="onSizeChanged" />
+        <field id="height" type="float" value="210" onChange="onSizeChanged" />
+    </interface>
+    <children>
+        <Rectangle id="focusBorder" width="310" height="210" color="#1D63FF" opacity="0.0" />
+        <Rectangle id="cardBg" width="304" height="204" translation="[3, 3]" color="#0D1630" />
+        <Rectangle id="artStage" width="304" height="146" translation="[3, 3]" color="#101C3D" />
+        <Poster
+            id="posterImg"
+            width="272"
+            height="126"
+            translation="[19, 13]"
+            loadDisplayMode="scaleToFit"
+            loadingBitmapUri="pkg:/images/fallback_channel.png"
+            failedBitmapUri="pkg:/images/fallback_channel.png"
+        />
+        <Rectangle id="liveBadge" translation="[12, 12]" width="78" height="22" color="#1D63FF" visible="false">
+            <Label width="78" height="22" horizAlign="center" vertAlign="center" text="AO VIVO" color="#FFFFFF">
+                <Font role="font" uri="font:SmallestBoldSystemFont" size="12" />
+            </Label>
+        </Rectangle>
+        <Label id="titleLbl" translation="[12, 155]" width="286" height="24" text="" color="#FFFFFF" ellipsizeOnBoundary="true">
+            <Font role="font" uri="font:SmallBoldSystemFont" size="17" />
+        </Label>
+        <Label id="subLbl" translation="[12, 180]" width="286" height="20" text="" color="#8EA3CC" ellipsizeOnBoundary="true">
+            <Font role="font" uri="font:SmallestSystemFont" size="13" />
+        </Label>
+    </children>
+    <script type="text/brightscript" uri="pkg:/components/PosterItem.brs" />
+</component>

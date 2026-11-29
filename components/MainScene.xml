@@ -1,0 +1,556 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<component name="MainScene" extends="Scene">
+    <interface>
+        <field id="launchArgs" type="assocarray" />
+    </interface>
+    <children>
+        <Rectangle width="1920" height="1080" color="#080F22" />
+
+        <!-- Main Authenticated App Shell -->
+        <Group id="appShell" visible="false">
+            <!-- Hero Backdrop for Home View -->
+            <Poster
+                id="heroBackdrop"
+                translation="[260, 0]"
+                width="1660"
+                height="540"
+                uri="pkg:/images/login_fundo.jpg"
+                loadingBitmapUri="pkg:/images/login_fundo.jpg"
+                failedBitmapUri="pkg:/images/login_fundo.jpg"
+                loadDisplayMode="scaleToZoom"
+                opacity="0.45"
+            />
+            <Rectangle translation="[260, 0]" width="1660" height="540" color="#080F22" opacity="0.56" />
+            <Rectangle translation="[260, 355]" width="1660" height="200" color="#080F22" opacity="0.95" />
+
+            <!-- Left Sidebar Navigation (#0B132B) -->
+            <Group id="sidebar">
+                <Group id="sidebarFocus" focusable="true" />
+                <Rectangle width="260" height="1080" color="#0B132B" />
+                <Rectangle translation="[259, 0]" width="1" height="1080" color="#1A284F" />
+
+                <Poster translation="[24, 28]" width="54" height="54" uri="pkg:/images/logo_bestcine.png" loadDisplayMode="scaleToFit" />
+                <Label translation="[88, 36]" width="155" height="36" text="BestCine" color="#FFFFFF">
+                    <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                </Label>
+
+                <!-- User Account Pill -->
+                <Group translation="[20, 102]">
+                    <Rectangle width="220" height="58" color="#111D3E" />
+                    <Rectangle translation="[12, 17]" width="24" height="24" color="#1D63FF" />
+                    <Label id="sidebarUserLbl" translation="[46, 9]" width="162" height="22" text="BestCine" color="#FFFFFF" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="font:SmallestBoldSystemFont" size="16" />
+                    </Label>
+                    <Label id="sidebarPlanLbl" translation="[46, 32]" width="162" height="18" text="Conectado" color="#4B8BFF" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="font:SmallestSystemFont" size="13" />
+                    </Label>
+                </Group>
+
+                <!-- 7 Menu Items -->
+                <Group id="navGroup" translation="[20, 184]">
+                    <Group id="nav0" translation="[0, 0]">
+                        <Rectangle id="navBg0" width="220" height="54" color="#1D63FF" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_inicio.png" />
+                        <Label id="navTxt0" translation="[60, 14]" width="148" height="26" text="Início" color="#FFFFFF">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav1" translation="[0, 64]">
+                        <Rectangle id="navBg1" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_guia.png" />
+                        <Label id="navTxt1" translation="[60, 14]" width="148" height="26" text="Guia TV" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav2" translation="[0, 128]">
+                        <Rectangle id="navBg2" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_filmes.png" />
+                        <Label id="navTxt2" translation="[60, 14]" width="148" height="26" text="Filmes" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav3" translation="[0, 192]">
+                        <Rectangle id="navBg3" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_series.png" />
+                        <Label id="navTxt3" translation="[60, 14]" width="148" height="26" text="Séries" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav4" translation="[0, 256]">
+                        <Rectangle id="navBg4" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_busca.png" />
+                        <Label id="navTxt4" translation="[60, 14]" width="148" height="26" text="Busca" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav5" translation="[0, 320]">
+                        <Rectangle id="navBg5" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_biblioteca.png" />
+                        <Label id="navTxt5" translation="[60, 14]" width="148" height="26" text="Biblioteca" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav6" translation="[0, 384]">
+                        <Rectangle id="navBg6" width="220" height="54" color="#0B132B" />
+                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_ajustes.png" />
+                        <Label id="navTxt6" translation="[60, 14]" width="148" height="26" text="Ajustes" color="#9CB0D9">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+                </Group>
+
+                <Label translation="[20, 968]" width="220" height="44" wrap="true" text="Voltar ou * abre o menu" color="#6B83B3">
+                    <Font role="font" uri="font:SmallestSystemFont" size="14" />
+                </Label>
+                <Label translation="[20, 1022]" width="220" height="24" text="BestCine TV v1.1.21" color="#4E628C">
+                    <Font role="font" uri="font:SmallestSystemFont" size="14" />
+                </Label>
+            </Group>
+
+            <!-- VIEW 0: INÍCIO -->
+            <Group id="homeView" translation="[310, 34]">
+                <Group id="heroFocus" focusable="true" />
+                <Group id="heroPreviewBox" translation="[1310, 10]">
+                    <Rectangle width="210" height="294" color="#1A284F" />
+                    <Rectangle translation="[2, 2]" width="206" height="290" color="#0D1630" />
+                    <Poster
+                        id="heroThumb"
+                        translation="[8, 8]"
+                        width="194"
+                        height="278"
+                        uri="pkg:/images/fallback_poster.png"
+                        loadingBitmapUri="pkg:/images/fallback_poster.png"
+                        failedBitmapUri="pkg:/images/fallback_poster.png"
+                        loadDisplayMode="scaleToFit"
+                    />
+                </Group>
+
+                <Rectangle width="195" height="30" color="#1D63FF" />
+                <Label id="heroTagLbl" width="195" height="30" horizAlign="center" vertAlign="center" text="BESTCINE TV" color="#FFFFFF">
+                    <Font role="font" uri="font:SmallestBoldSystemFont" size="14" />
+                </Label>
+
+                <Label id="heroTitleLbl" translation="[0, 40]" width="1260" height="52" text="Carregando catálogo BestCine..." color="#FFFFFF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="40" />
+                </Label>
+
+                <Label id="heroMetaLbl" translation="[0, 96]" width="1240" height="28" text="Filmes · Séries · TV ao Vivo" color="#6DA2FF">
+                    <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                </Label>
+
+                <Label id="heroDescLbl" translation="[0, 130]" width="1240" height="82" wrap="true" maxLines="3" text="Sincronizando catálogos de filmes, séries e canais vinculados à sua conta." color="#C7D5F0">
+                    <Font role="font" uri="font:SmallSystemFont" size="19" />
+                </Label>
+
+                <Group translation="[0, 224]">
+                    <Group id="heroBtnPlay">
+                        <Rectangle id="heroBtnPlayBg" width="245" height="52" color="#1D63FF" />
+                        <Label id="heroBtnPlayTxt" width="245" height="52" horizAlign="center" vertAlign="center" text="Assistir Agora" color="#FFFFFF">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="19" />
+                        </Label>
+                    </Group>
+                    <Group id="heroBtnFav" translation="[265, 0]">
+                        <Rectangle id="heroBtnFavBg" width="245" height="52" color="#131F42" />
+                        <Label id="heroBtnFavTxt" width="245" height="52" horizAlign="center" vertAlign="center" text="+  Minha Lista" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="19" />
+                        </Label>
+                    </Group>
+                </Group>
+
+                <RowList
+                    id="homeRowList"
+                    translation="[0, 314]"
+                    itemComponentName="PosterItem"
+                    numRows="2"
+                    itemSize="[1560, 345]"
+                    rowItemSize="[[200, 294]]"
+                    rowItemSpacing="[[22, 0]]"
+                    showRowLabel="[true]"
+                    rowLabelOffset="[[0, 12]]"
+                    focusBitmapBlendColor="#1D63FF"
+                    rowFocusAnimationStyle="floatingFocus"
+                />
+            </Group>
+
+            <!-- VIEW 1: GUIA TV (INTERACTIVE CATEGORY PILLS + CHANNELS GRID) -->
+            <Group id="guiaView" translation="[310, 40]" visible="false">
+                <Group id="guiaCatFocus" focusable="true" />
+                <Label width="900" height="44" text="Guia de TV ao Vivo" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+                <Label id="guiaCountLbl" translation="[0, 48]" width="1500" height="26" text="Use Esquerda/Direita nas categorias abaixo, Baixo para canais e Voltar para o menu" color="#8EA3CC">
+                    <Font role="font" uri="font:SmallSystemFont" size="18" />
+                </Label>
+
+                <Group id="guiaCatBar" translation="[0, 84]">
+                    <Label id="guiaLeftArrow" translation="[0, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&lt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                    <Group id="guiaPill0" translation="[38, 0]">
+                        <Rectangle id="guiaPillBorder0" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg0" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt0" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="guiaPill1" translation="[278, 0]">
+                        <Rectangle id="guiaPillBorder1" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg1" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt1" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="guiaPill2" translation="[518, 0]">
+                        <Rectangle id="guiaPillBorder2" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg2" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt2" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="guiaPill3" translation="[758, 0]">
+                        <Rectangle id="guiaPillBorder3" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg3" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt3" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="guiaPill4" translation="[998, 0]">
+                        <Rectangle id="guiaPillBorder4" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg4" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt4" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="guiaPill5" translation="[1238, 0]">
+                        <Rectangle id="guiaPillBorder5" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="guiaPillBg5" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="guiaPillTxt5" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Label id="guiaRightArrow" translation="[1484, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&gt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                </Group>
+
+                <MarkupGrid
+                    id="guiaGrid"
+                    translation="[0, 156]"
+                    itemComponentName="PosterItem"
+                    numColumns="4"
+                    numRows="3"
+                    itemSize="[355, 226]"
+                    itemSpacing="[22, 22]"
+                />
+            </Group>
+
+            <!-- VIEW 2: FILMES (INTERACTIVE GENRE PILLS + PORTRAIT GRID) -->
+            <Group id="moviesView" translation="[310, 40]" visible="false">
+                <Group id="moviesCatFocus" focusable="true" />
+                <Label width="900" height="44" text="Filmes · BestCine" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+                <Label id="moviesCountLbl" translation="[0, 48]" width="1500" height="26" text="Use Esquerda/Direita para escolher a categoria e Baixo/OK para navegar nos filmes" color="#8EA3CC">
+                    <Font role="font" uri="font:SmallSystemFont" size="18" />
+                </Label>
+
+                <Group id="moviesCatBar" translation="[0, 84]">
+                    <Label id="moviesLeftArrow" translation="[0, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&lt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                    <Group id="moviesPill0" translation="[38, 0]">
+                        <Rectangle id="moviesPillBorder0" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg0" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt0" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="moviesPill1" translation="[278, 0]">
+                        <Rectangle id="moviesPillBorder1" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg1" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt1" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="moviesPill2" translation="[518, 0]">
+                        <Rectangle id="moviesPillBorder2" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg2" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt2" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="moviesPill3" translation="[758, 0]">
+                        <Rectangle id="moviesPillBorder3" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg3" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt3" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="moviesPill4" translation="[998, 0]">
+                        <Rectangle id="moviesPillBorder4" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg4" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt4" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="moviesPill5" translation="[1238, 0]">
+                        <Rectangle id="moviesPillBorder5" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="moviesPillBg5" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="moviesPillTxt5" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Label id="moviesRightArrow" translation="[1484, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&gt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                </Group>
+
+                <MarkupGrid
+                    id="moviesGrid"
+                    translation="[0, 156]"
+                    itemComponentName="PosterItem"
+                    numColumns="6"
+                    numRows="2"
+                    itemSize="[234, 365]"
+                    itemSpacing="[22, 24]"
+                />
+            </Group>
+
+            <!-- VIEW 3: SÉRIES (INTERACTIVE GENRE PILLS + PORTRAIT GRID) -->
+            <Group id="seriesView" translation="[310, 40]" visible="false">
+                <Group id="seriesCatFocus" focusable="true" />
+                <Label width="900" height="44" text="Séries · BestCine" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+                <Label id="seriesCountLbl" translation="[0, 48]" width="1500" height="26" text="Use Esquerda/Direita para escolher a categoria e Baixo/OK para navegar nas séries" color="#8EA3CC">
+                    <Font role="font" uri="font:SmallSystemFont" size="18" />
+                </Label>
+
+                <Group id="seriesCatBar" translation="[0, 84]">
+                    <Label id="seriesLeftArrow" translation="[0, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&lt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                    <Group id="seriesPill0" translation="[38, 0]">
+                        <Rectangle id="seriesPillBorder0" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg0" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt0" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="seriesPill1" translation="[278, 0]">
+                        <Rectangle id="seriesPillBorder1" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg1" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt1" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="seriesPill2" translation="[518, 0]">
+                        <Rectangle id="seriesPillBorder2" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg2" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt2" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="seriesPill3" translation="[758, 0]">
+                        <Rectangle id="seriesPillBorder3" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg3" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt3" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="seriesPill4" translation="[998, 0]">
+                        <Rectangle id="seriesPillBorder4" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg4" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt4" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Group id="seriesPill5" translation="[1238, 0]">
+                        <Rectangle id="seriesPillBorder5" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="seriesPillBg5" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="seriesPillTxt5" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="18" />
+                        </Label>
+                    </Group>
+                    <Label id="seriesRightArrow" translation="[1484, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&gt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="26" />
+                    </Label>
+                </Group>
+
+                <MarkupGrid
+                    id="seriesGrid"
+                    translation="[0, 156]"
+                    itemComponentName="PosterItem"
+                    numColumns="6"
+                    numRows="2"
+                    itemSize="[234, 365]"
+                    itemSpacing="[22, 24]"
+                />
+            </Group>
+
+            <!-- VIEW 4: BUSCA -->
+            <Group id="searchView" translation="[310, 40]" visible="false">
+                <Group id="searchBoxFocus" focusable="true" />
+                <Label width="900" height="44" text="Buscar Filmes, Séries e Canais" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+                <Group id="searchBoxBtn" translation="[0, 62]">
+                    <Rectangle id="searchBoxBg" width="1100" height="58" color="#111D3E" />
+                    <Label id="searchQueryLbl" translation="[24, 14]" width="1050" height="30" text="Pressione OK para digitar o nome do filme, série ou canal..." color="#8EA3CC">
+                        <Font role="font" uri="font:SmallSystemFont" size="20" />
+                    </Label>
+                </Group>
+
+                <MarkupGrid
+                    id="searchGrid"
+                    translation="[0, 146]"
+                    itemComponentName="PosterItem"
+                    numColumns="5"
+                    numRows="2"
+                    itemSize="[282, 340]"
+                    itemSpacing="[22, 22]"
+                />
+            </Group>
+
+            <!-- VIEW 5: BIBLIOTECA -->
+            <Group id="libraryView" translation="[310, 40]" visible="false">
+                <Label width="900" height="44" text="Minha Biblioteca &amp; Favoritos" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+                <Label id="librarySubLbl" translation="[0, 50]" width="1400" height="28" text="Títulos e canais salvos (Voltar retorna ao menu)" color="#8EA3CC">
+                    <Font role="font" uri="font:SmallSystemFont" size="19" />
+                </Label>
+
+                <MarkupGrid
+                    id="libraryGrid"
+                    translation="[0, 102]"
+                    itemComponentName="PosterItem"
+                    numColumns="5"
+                    numRows="2"
+                    itemSize="[282, 340]"
+                    itemSpacing="[22, 22]"
+                />
+            </Group>
+
+            <!-- VIEW 6: AJUSTES & CONTA BESTCINE -->
+            <Group id="settingsView" translation="[310, 40]" visible="false">
+                <Group id="settingsFocus" focusable="true" />
+                <Label width="900" height="44" text="Conta BestCine &amp; Ajustes" color="#FFFFFF">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                </Label>
+
+                <Group translation="[0, 68]">
+                    <Rectangle width="1520" height="245" color="#1E2E5A" />
+                    <Rectangle translation="[2, 2]" width="1516" height="241" color="#0D1630" />
+                    <Label translation="[32, 22]" width="800" height="28" text="CONTA CONECTADA NESTA TV" color="#4B8BFF">
+                        <Font role="font" uri="font:SmallestBoldSystemFont" size="16" />
+                    </Label>
+                    <Label id="accUserLbl" translation="[32, 58]" width="1420" height="38" text="Usuário: --" color="#FFFFFF">
+                        <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+                    </Label>
+                    <Label id="accStatusLbl" translation="[32, 104]" width="1420" height="28" text="Status: Conectado" color="#B4C2E0">
+                        <Font role="font" uri="font:SmallSystemFont" size="20" />
+                    </Label>
+                    <Label id="accServerLbl" translation="[32, 140]" width="1420" height="26" text="Servidor: https://bestcine.dpdns.org" color="#6F82AA">
+                        <Font role="font" uri="font:SmallestSystemFont" size="18" />
+                    </Label>
+                    <Label id="accDiagLbl" translation="[32, 178]" width="1440" height="48" wrap="true" text="Diagnóstico: aguardando sincronização..." color="#4B8BFF">
+                        <Font role="font" uri="font:SmallestSystemFont" size="17" />
+                    </Label>
+                </Group>
+
+                <Group id="settingsBtnsGroup" translation="[0, 345]">
+                    <Group id="setBtn0" translation="[0, 0]">
+                        <Rectangle id="setBg0" width="800" height="66" color="#1D63FF" />
+                        <Label id="setTxt0" translation="[28, 17]" width="740" height="32" text="Atualizar catálogos e canais BestCine agora" color="#FFFFFF">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn1" translation="[0, 82]">
+                        <Rectangle id="setBg1" width="800" height="66" color="#111D3E" />
+                        <Label id="setTxt1" translation="[28, 17]" width="740" height="32" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn2" translation="[0, 164]">
+                        <Rectangle id="setBg2" width="800" height="66" color="#111D3E" />
+                        <Label id="setTxt2" translation="[28, 17]" width="740" height="32" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn3" translation="[0, 246]">
+                        <Rectangle id="setBg3" width="800" height="66" color="#111D3E" />
+                        <Label id="setTxt3" translation="[28, 17]" width="740" height="32" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                        </Label>
+                    </Group>
+                </Group>
+            </Group>
+        </Group>
+
+        <!-- Series Episode Picker Overlay -->
+        <Group id="episodeOverlay" visible="false">
+            <Rectangle width="1920" height="1080" color="#080F22" opacity="0.93" />
+            <Group translation="[340, 110]">
+                <Rectangle width="1240" height="860" color="#1E2E5A" />
+                <Rectangle translation="[2, 2]" width="1236" height="856" color="#0B132B" />
+                <Label id="epHeaderLbl" translation="[40, 26]" width="1160" height="44" text="Selecione o Episódio" color="#FFFFFF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="32" />
+                </Label>
+                <Label translation="[40, 76]" width="1160" height="26" text="Pressione OK para reproduzir ou Voltar para fechar" color="#8EA3CC">
+                    <Font role="font" uri="font:SmallSystemFont" size="19" />
+                </Label>
+                <LabelList
+                    id="episodeList"
+                    translation="[40, 122]"
+                    itemSize="[1160, 62]"
+                    numRows="11"
+                    color="#DCE6FA"
+                    focusedColor="#FFFFFF"
+                    focusBitmapBlendColor="#1D63FF"
+                />
+            </Group>
+        </Group>
+
+        <!-- Fullscreen Native Video Player -->
+        <Group id="playerGroup" visible="false">
+            <Group id="playerFocus" focusable="true" />
+            <Rectangle width="1920" height="1080" color="#000000" />
+            <Video id="videoPlayer" width="1920" height="1080" enableUI="false" enableTrickPlay="false" />
+            <Group id="playerOsd" translation="[0, 865]">
+                <Rectangle width="1920" height="215" color="#080F22" opacity="0.90" />
+                <Rectangle translation="[70, 26]" width="124" height="30" color="#1D63FF" />
+                <Label translation="[70, 26]" width="124" height="30" horizAlign="center" vertAlign="center" text="BESTCINE" color="#FFFFFF">
+                    <Font role="font" uri="font:SmallestBoldSystemFont" size="15" />
+                </Label>
+                <Label id="osdTitleLbl" translation="[214, 20]" width="1500" height="42" text="Reproduzindo..." color="#FFFFFF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="font:LargeBoldSystemFont" size="32" />
+                </Label>
+                <Label id="osdSourceLbl" translation="[70, 74]" width="1760" height="28" text="Fonte: carregando..." color="#6DA2FF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="font:SmallBoldSystemFont" size="19" />
+                </Label>
+                <Label id="osdSubLbl" translation="[70, 114]" width="1760" height="28" text="Esq/Dir: Trocar fonte  ·  Cima/Baixo: Trocar canal  ·  OK: Info  ·  Voltar: Sair do player" color="#9CB0D9">
+                    <Font role="font" uri="font:SmallSystemFont" size="19" />
+                </Label>
+            </Group>
+            <Timer id="osdTimer" repeat="false" duration="6.0" />
+        </Group>
+
+        <!-- Auto-load debounce timer for Filmes / Séries category pills -->
+        <Timer id="catDebounceTimer" repeat="false" duration="0.35" />
+
+        <!-- QR Code Device-Link Login Screen -->
+        <LoginScreen id="loginScreen" visible="true" />
+    </children>
+    <script type="text/brightscript" uri="pkg:/source/SessionUtils.brs" />
+    <script type="text/brightscript" uri="pkg:/components/MainScene.brs" />
+</component>

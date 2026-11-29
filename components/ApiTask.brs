@@ -1,0 +1,882 @@
+sub init()
+    m.top.functionName = "executeTask"
+end sub
+
+sub executeTask()
+    act = m.top.action
+    base = m.top.baseUrl
+    if base = invalid or base = "" then base = BestCine_GetBaseUrl()
+    while Right(base, 1) = "/"
+        base = Left(base, Len(base) - 1)
+    end while
+
+    if act = "init_qr" then
+        m.top.result = doInitQr(base)
+    else if act = "poll_qr" then
+        m.top.result = doPollQr(base, m.top.deviceCode)
+    else if act = "check_token" then
+        m.top.result = doCheckToken(base, m.top.token)
+    else if act = "load_catalog" then
+        m.top.result = doLoadCatalog(base, m.top.token, m.top.m3uUrl)
+    else if act = "load_tmdb_category" then
+        m.top.result = doLoadTmdbCategory(base, m.top.token, m.top.mediaType, m.top.genreId)
+    else if act = "search_tmdb" then
+        m.top.result = doSearchTmdb(base, m.top.token, m.top.searchQuery)
+    else if act = "resolve_stream" then
+        m.top.result = doResolveStream(base, m.top.token, m.top.streamId, m.top.mediaType, m.top.tmdbId)
+    else if act = "load_episodes" then
+        m.top.result = doLoadEpisodes(base, m.top.token, m.top.streamId, m.top.tmdbId)
+    end if
+end sub
+
+function createHttp(url as String) as Object
+    http = CreateObject("roUrlTransfer")
+    http.SetUrl(url)
+    http.SetCertificatesFile("common:/certs/ca-bundle.crt")
+    http.InitClientCertificates()
+    http.EnableEncodings(true)
+    http.RetainBodyOnError(true)
+    http.AddHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36")
+    http.AddHeader("Accept", "application/json, */*")
+    return http
+end function
+
+function httpGetSigned(url as String, token as String, timeoutMs = 14000 as Integer) as Object
+    http = createHttp(url)
+    if token <> "" then
+        BestCine_SignUrlIfNeeded(http, url, token)
+    end if
+    port = CreateObject("roMessagePort")
+    http.SetMessagePort(port)
+    if http.AsyncGetToString() then
+        msg = wait(timeoutMs, port)
+        if type(msg) = "roUrlEvent" then
+            return { code: msg.GetResponseCode(), body: msg.GetString() }
+        end if
+    end if
+    return { code: 0, body: "" }
+end function
+
+' Official BestCine TV TMDB helper: tries api.themoviedb.org first, falls back to api.tmdb.org if ISP blocks it
+function tmdbGet(pathAndQuery as String) as Object
+    key = BestCine_GetTmdbKey()
+    sep = "?"
+    if Instr(1, pathAndQuery, "?") > 0 then sep = "&"
+    suffix = pathAndQuery + sep + "api_key=" + key
+
+    u1 = "https://api.themoviedb.org/3" + suffix
+    r = httpGetSigned(u1, "", 10000)
+    if r.code >= 200 and r.code < 300 and r.body <> "" then
+        return r
+    end if
+
+    u2 = "https://api.tmdb.org/3" + suffix
+    return httpGetSigned(u2, "", 10000)
+end function
+
+function httpPostRaw(url as String, bodyStr as String) as Object
+    http = createHttp(url)
+    http.AddHeader("Content-Type", "application/json")
+    port = CreateObject("roMessagePort")
+    http.SetMessagePort(port)
+    if http.AsyncPostFromString(bodyStr) then
+        msg = wait(12000, port)
+        if type(msg) = "roUrlEvent" then
+            return { code: msg.GetResponseCode(), body: msg.GetString() }
+        end if
+    end if
+    return { code: 0, body: "" }
+end function
+
+function doInitQr(base as String) as Object
+    endpoint = base + "/api/tv/code"
+    resp = httpPostRaw(endpoint, "{}")
+    if resp.code = 405 then
+        resp = httpGetSigned(endpoint, "")
+    end if
+
+    if resp.code = 0 then
+        return { ok: false, error: "Não foi possível conectar ao BestCine. Verifique sua internet/DNS." }
+    end if
+    if resp.code = 429 then
+        return { ok: false, error: "Muitas tentativas. Aguarde um minuto e tente novamente." }
+    end if
+    if resp.code < 200 or resp.code >= 300 then
+        return { ok: false, error: "Servidor BestCine retornou HTTP " + resp.code.ToStr().Trim() + " ao gerar o QR Code." }
+    end if
+
+    data = ParseJson(resp.body)
+    if type(data) <> "roAssociativeArray" then
+        return { ok: false, error: "Resposta inválida ao gerar o QR Code." }
+    end if
+
+    devCode = getStrField(data, ["device_code", "deviceCode", "code"])
+    dispCode = getStrField(data, ["display_code", "displayCode", "user_code", "code"])
+    if dispCode = "" then dispCode = devCode
+    verifyUrl = getStrField(data, ["verify_url", "verifyUrl", "verification_uri"])
+    if verifyUrl = "" then verifyUrl = base + "/tv?code=" + dispCode
+
+    if devCode = "" and dispCode = "" then
+        return { ok: false, error: "Servidor não retornou código de pareamento." }
+    end if
+
+    return { ok: true, device_code: devCode, display_code: dispCode, verify_url: verifyUrl }
+end function
+
+function extractBestCineUser(data as Object) as Object
+    uObj = data
+    if data.usuario <> invalid and type(data.usuario) = "roAssociativeArray" then
+        uObj = data.usuario
+    end if
+
+    tok = getStrField(uObj, ["token_instalacao", "token", "access_token"])
+    if tok = "" then tok = getStrField(data, ["token_instalacao", "token", "access_token"])
+
+    nome = getStrField(uObj, ["nome", "name", "username", "email"])
+    if nome = "" and type(data.usuario) = "roString" then nome = data.usuario
+    if nome = "" then nome = getStrField(data, ["nome", "email"])
+    if nome = "" then nome = "Conta BestCine"
+
+    email = getStrField(uObj, ["email"])
+    if email = "" then email = getStrField(data, ["email"])
+    avatar = getStrField(uObj, ["avatar"])
+    if avatar = "" then avatar = getStrField(data, ["avatar"])
+    plano = getStrField(uObj, ["plano", "plan"])
+    if plano = "" then plano = getStrField(data, ["plano", "plan"])
+    if plano = "" then plano = "BestCine"
+    venc = getStrField(uObj, ["vencimento_apoio", "vencimento"])
+    if venc = "" then venc = getStrField(data, ["vencimento_apoio", "vencimento"])
+
+    banido = false
+    if uObj.banido = true or data.banido = true then banido = true
+    if type(uObj.banido) = "roInt" and uObj.banido <> 0 then banido = true
+    motivoBan = getStrField(uObj, ["motivo_ban"])
+    if motivoBan = "" then motivoBan = getStrField(data, ["motivo_ban"])
+
+    return {
+        token: tok, usuario: nome, email: email, avatar: avatar,
+        plano: plano, vencimento: venc, banido: banido, motivo_ban: motivoBan
+    }
+end function
+
+function doPollQr(base as String, deviceCode as String) as Object
+    if deviceCode = invalid or deviceCode = "" then
+        return { status: "error", error: "Sessão de QR Code inválida." }
+    end if
+
+    resp = httpGetSigned(base + "/api/tv/poll?device_code=" + deviceCode, "")
+    if resp.code = 0 then return { status: "pending" }
+    if resp.code = 410 or resp.code = 404 then
+        return { status: "expired", error: "O código expirou. Clique em Gerar novo QR Code." }
+    end if
+
+    data = ParseJson(resp.body)
+    if type(data) <> "roAssociativeArray" then return { status: "pending" }
+
+    info = extractBestCineUser(data)
+    if info.banido = true then
+        msg = "Sua conta BestCine está suspensa."
+        if info.motivo_ban <> "" then msg = "Conta BestCine suspensa: " + info.motivo_ban
+        return { status: "banned", error: msg }
+    end if
+
+    st = LCase(getStrField(data, ["status"]))
+    if st = "expired" or st = "cancelled" then
+        return { status: "expired", error: "O código expirou. Gere um novo QR Code." }
+    end if
+
+    if info.token <> "" or st = "approved" or st = "authorized" or st = "ok" or data.autorizado = true then
+        if info.token = "" then
+            return { status: "error", error: "Resposta inválida do servidor BestCine ao confirmar login." }
+        end if
+        BestCine_SaveSession(info)
+        return { status: "approved", session: info }
+    end if
+
+    return { status: "pending" }
+end function
+
+function doCheckToken(base as String, token as String) as Object
+    if token = invalid or token = "" then return { valid: false, reason: "missing" }
+    resp = httpGetSigned(base + "/api/app/status?token=" + token, token)
+    if resp.code = 0 then return { valid: true, offline: true }
+
+    data = ParseJson(resp.body)
+    if type(data) = "roAssociativeArray" then
+        if data.token_invalido = true or resp.code = 401 or resp.code = 403 then
+            BestCine_ClearSession()
+            return { valid: false, reason: "Sessão expirada ou token redefinido." }
+        end if
+        info = extractBestCineUser(data)
+        if info.banido = true then
+            BestCine_ClearSession()
+            return { valid: false, reason: "Sua conta BestCine está suspensa." }
+        end if
+        sess = BestCine_LoadSession()
+        if sess <> invalid then
+            if info.usuario <> "" and info.usuario <> "Conta BestCine" then sess.usuario = info.usuario
+            if info.email <> "" then sess.email = info.email
+            if info.plano <> "" then sess.plano = info.plano
+            if info.vencimento <> "" then sess.vencimento = info.vencimento
+            BestCine_SaveSession(sess)
+            return { valid: true, session: sess }
+        end if
+    end if
+    return { valid: true }
+end function
+
+function doLoadCatalog(base as String, token as String, m3uUrl as String) as Object
+    channels = []
+    movies = []
+    series = []
+    rows = []
+    diagNotes = []
+
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+
+    ' 1. Official BestCine manifest.json
+    manResp = httpGetSigned(acctBase + "/manifest.json", token)
+    diagNotes.Push("manifest:" + manResp.code.ToStr().Trim())
+
+    ' 2. Official BestCine Live TV catalog: /<token>/bestcine-tv/catalog.json (SIGNED)
+    liveResp = httpGetSigned(acctBase + "/bestcine-tv/catalog.json", token)
+    diagNotes.Push("tv:" + liveResp.code.ToStr().Trim())
+    if liveResp.code >= 200 and liveResp.code < 300 and liveResp.body <> "" then
+        metas = extractMetasArray(ParseJson(liveResp.body))
+        if metas <> invalid then
+            for each mItem in metas
+                ch = normalizeLiveItem(mItem, acctBase)
+                if ch <> invalid then channels.Push(ch)
+            end for
+        end if
+    end if
+
+    ' 3. Optional user M3U list
+    if m3uUrl <> invalid and m3uUrl <> "" then
+        m3uResp = httpGetSigned(m3uUrl, "")
+        if m3uResp.code >= 200 and m3uResp.code < 300 and m3uResp.body <> "" then
+            for each c in parseM3uPlaylist(m3uResp.body)
+                channels.Push(c)
+            end for
+        end if
+    end if
+
+    ' 4. Official BestCine TMDB pt-BR Movies & Series (exact endpoints from libmain.so!)
+    popMovies = fetchTmdbList("/discover/movie?language=pt-BR&region=BR&sort_by=popularity.desc&include_adult=false&page=1", "movie", "Filmes Populares", acctBase)
+    nowMovies = fetchTmdbList("/movie/now_playing?language=pt-BR&region=BR&page=1", "movie", "Lançamentos nos Cinemas", acctBase)
+    popSeries = fetchTmdbList("/discover/tv?language=pt-BR&sort_by=popularity.desc&include_adult=false&page=1", "series", "Séries Populares", acctBase)
+    topSeries = fetchTmdbList("/trending/tv/week?language=pt-BR&page=1", "series", "Séries em Alta", acctBase)
+
+    diagNotes.Push("filmes:" + popMovies.Count().ToStr().Trim())
+    diagNotes.Push("series:" + popSeries.Count().ToStr().Trim())
+
+    ' Fallback to Cinemeta only if TMDB completely unreachable
+    if popMovies.Count() = 0 then
+        popMovies = fetchCinemetaList("movie", "Filmes Populares", acctBase)
+    end if
+    if popSeries.Count() = 0 then
+        popSeries = fetchCinemetaList("series", "Séries Populares", acctBase)
+    end if
+
+    for each mv in popMovies : movies.Push(mv) : end for
+    for each mv in nowMovies
+        if not hasItemId(movies, mv.id) then movies.Push(mv)
+    end for
+
+    for each sr in popSeries : series.Push(sr) : end for
+    for each sr in topSeries
+        if not hasItemId(series, sr.id) then series.Push(sr)
+    end for
+
+    ' 5. Build Home Rows: balanced mix so Movies, Series, and Live TV are ALL immediately visible on Início!
+    if popMovies.Count() > 0 then
+        rows.Push({ title: "Filmes Populares · BestCine", isLiveRow: false, items: popMovies })
+    end if
+    if popSeries.Count() > 0 then
+        rows.Push({ title: "Séries Populares · BestCine", isLiveRow: false, items: popSeries })
+    end if
+    if nowMovies.Count() > 0 then
+        rows.Push({ title: "Lançamentos de Filmes", isLiveRow: false, items: nowMovies })
+    end if
+    if topSeries.Count() > 0 then
+        rows.Push({ title: "Séries em Alta na Semana", isLiveRow: false, items: topSeries })
+    end if
+
+    ' Group Live TV channels by category (case-insensitive dedupe)
+    groupsMap = {}
+    canonName = {}
+    groupOrder = []
+    for each ch in channels
+        grp = ch.category
+        if grp = invalid or grp.Trim() = "" then grp = "Outros"
+        grp = grp.Trim()
+        gKey = LCase(grp)
+        if not canonName.DoesExist(gKey) then
+            canonName[gKey] = grp
+            groupsMap[grp] = []
+            groupOrder.Push(grp)
+        end if
+        realGrp = canonName[gKey]
+        ch.category = realGrp
+        groupsMap[realGrp].Push(ch)
+    end for
+
+    ' Add top 4 Live TV groups on Home (full list with category filter is in Guia TV!)
+    liveLim = 4
+    if groupOrder.Count() < liveLim then liveLim = groupOrder.Count()
+    for i = 0 to liveLim - 1
+        gName = groupOrder[i]
+        rows.Push({ title: "TV ao Vivo · " + gName, isLiveRow: true, items: groupsMap[gName] })
+    end for
+
+    diagStr = ""
+    for i = 0 to diagNotes.Count() - 1
+        if i > 0 then diagStr = diagStr + " | "
+        diagStr = diagStr + diagNotes[i]
+    end for
+    diagStr = diagStr + " | canais:" + channels.Count().ToStr().Trim()
+
+    return {
+        ok: true,
+        channels: channels,
+        movies: movies,
+        series: series,
+        rows: rows,
+        tvCategories: groupOrder,
+        diag: diagStr
+    }
+end function
+
+function hasItemId(arr as Object, cid as String) as Boolean
+    for each it in arr
+        if it.id = cid then return true
+    end for
+    return false
+end function
+
+function doLoadTmdbCategory(base as String, token as String, mType as String, genreId as String) as Object
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+
+    items = []
+    if mType = "movie" then
+        if genreId = "popular" then
+            items = fetchTmdbList("/discover/movie?language=pt-BR&region=BR&sort_by=popularity.desc&include_adult=false&page=1", "movie", "Populares", acctBase)
+        else if genreId = "now_playing" then
+            items = fetchTmdbList("/movie/now_playing?language=pt-BR&region=BR&page=1", "movie", "Lançamentos", acctBase)
+        else if genreId = "top_rated" then
+            items = fetchTmdbList("/movie/top_rated?language=pt-BR&region=BR&page=1", "movie", "Melhores Avaliados", acctBase)
+        else
+            items = fetchTmdbList("/discover/movie?language=pt-BR&region=BR&sort_by=popularity.desc&include_adult=false&with_genres=" + genreId + "&page=1", "movie", "Filmes", acctBase)
+        end if
+    else
+        if genreId = "popular" then
+            items = fetchTmdbList("/discover/tv?language=pt-BR&sort_by=popularity.desc&include_adult=false&page=1", "series", "Populares", acctBase)
+        else if genreId = "trending" then
+            items = fetchTmdbList("/trending/tv/week?language=pt-BR&page=1", "series", "Em Alta", acctBase)
+        else if genreId = "on_the_air" then
+            items = fetchTmdbList("/tv/on_the_air?language=pt-BR&page=1", "series", "Lançamentos", acctBase)
+        else if genreId = "top_rated" then
+            items = fetchTmdbList("/tv/top_rated?language=pt-BR&page=1", "series", "Melhores Avaliadas", acctBase)
+        else
+            items = fetchTmdbList("/discover/tv?language=pt-BR&sort_by=popularity.desc&include_adult=false&with_genres=" + genreId + "&page=1", "series", "Séries", acctBase)
+        end if
+    end if
+    return { ok: true, mediaType: mType, items: items }
+end function
+
+function doSearchTmdb(base as String, token as String, queryStr as String) as Object
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+    out = []
+    if queryStr = invalid or queryStr.Trim() = "" then return { ok: true, items: out }
+
+    ut = CreateObject("roUrlTransfer")
+    enc = ut.Escape(queryStr.Trim())
+    resp = tmdbGet("/search/multi?language=pt-BR&include_adult=false&page=1&query=" + enc)
+    if resp.code >= 200 and resp.code < 300 and resp.body <> "" then
+        parsed = ParseJson(resp.body)
+        if type(parsed) = "roAssociativeArray" and type(parsed.results) = "roArray" then
+            for each r in parsed.results
+                if type(r) = "roAssociativeArray" then
+                    mt = getStrField(r, ["media_type"])
+                    if mt = "movie" then
+                        it = normalizeTmdbItem(r, "movie", "Busca", acctBase)
+                        if it <> invalid then out.Push(it)
+                    else if mt = "tv" then
+                        it = normalizeTmdbItem(r, "series", "Busca", acctBase)
+                        if it <> invalid then out.Push(it)
+                    end if
+                end if
+            end for
+        end if
+    end if
+    return { ok: true, items: out }
+end function
+
+function fetchTmdbList(pathAndQuery as String, mType as String, catName as String, acctBase as String) as Object
+    out = []
+    resp = tmdbGet(pathAndQuery)
+    if resp.code < 200 or resp.code >= 300 or resp.body = "" then return out
+    parsed = ParseJson(resp.body)
+    if type(parsed) <> "roAssociativeArray" or type(parsed.results) <> "roArray" then return out
+    for each raw in parsed.results
+        it = normalizeTmdbItem(raw, mType, catName, acctBase)
+        if it <> invalid then out.Push(it)
+    end for
+    return out
+end function
+
+function normalizeTmdbItem(raw as Object, mType as String, catName as String, acctBase as String) as Object
+    if type(raw) <> "roAssociativeArray" then return invalid
+    tid = getStrField(raw, ["id"])
+    cname = getStrField(raw, ["title", "name", "original_title", "original_name"])
+    if tid = "" or cname = "" then return invalid
+
+    pPath = getStrField(raw, ["poster_path"])
+    bPath = getStrField(raw, ["backdrop_path"])
+    poster = "pkg:/images/fallback_poster.png"
+    if pPath <> "" then poster = "https://image.tmdb.org/t/p/w500" + pPath
+    bg = "pkg:/images/login_fundo.jpg"
+    if bPath <> "" then bg = "https://image.tmdb.org/t/p/w1280" + bPath
+
+    relDate = getStrField(raw, ["release_date", "first_air_date"])
+    yr = ""
+    if Len(relDate) >= 4 then yr = Left(relDate, 4)
+
+    nota = ""
+    if raw.vote_average <> invalid then
+        v = Val(raw.vote_average.ToStr())
+        if v > 0 then nota = "Nota " + Left(v.ToStr().Trim(), 3)
+    end if
+
+    typeLbl = "Filme"
+    if mType = "series" then typeLbl = "Série"
+    subTxt = typeLbl
+    if yr <> "" then subTxt = subTxt + " · " + yr
+    if nota <> "" then subTxt = subTxt + " · " + nota
+
+    desc = getStrField(raw, ["overview"])
+    if desc = "" then desc = catName + " · BestCine TV"
+
+    return {
+        id: "tmdb:" + tid,
+        tmdbId: tid,
+        title: cname,
+        category: catName,
+        subtitle: subTxt,
+        mediaType: mType,
+        poster: poster,
+        backdrop: bg,
+        streamUrl: acctBase + "/bestcine-vod/stream/" + mType + "/tmdb:" + tid + ".json",
+        streamFormat: "hls",
+        description: desc,
+        isLive: false,
+        needsResolve: true
+    }
+end function
+
+function fetchCinemetaList(mType as String, catName as String, acctBase as String) as Object
+    out = []
+    resp = httpGetSigned("https://v3-cinemeta.strem.io/catalog/" + mType + "/top.json", "", 10000)
+    if resp.code < 200 or resp.code >= 300 or resp.body = "" then return out
+    metas = extractMetasArray(ParseJson(resp.body))
+    if metas = invalid then return out
+    lim = 24
+    if metas.Count() < lim then lim = metas.Count()
+    for i = 0 to lim - 1
+        raw = metas[i]
+        cid = getStrField(raw, ["id", "imdb_id"])
+        cname = getStrField(raw, ["name", "title"])
+        if cid <> "" and cname <> "" then
+            poster = getStrField(raw, ["poster"])
+            if poster = "" then poster = "pkg:/images/fallback_poster.png"
+            bg = getStrField(raw, ["background"])
+            if bg = "" then bg = "pkg:/images/login_fundo.jpg"
+            typeLbl = "Filme"
+            if mType = "series" then typeLbl = "Série"
+            out.Push({
+                id: cid,
+                tmdbId: "",
+                title: cname,
+                category: catName,
+                subtitle: typeLbl,
+                mediaType: mType,
+                poster: poster,
+                backdrop: bg,
+                streamUrl: acctBase + "/bestcine-vod/stream/" + mType + "/" + cid + ".json",
+                streamFormat: "hls",
+                description: getStrField(raw, ["description"]),
+                isLive: false,
+                needsResolve: true
+            })
+        end if
+    end for
+    return out
+end function
+
+function extractMetasArray(parsed as Dynamic) as Dynamic
+    if type(parsed) <> "roAssociativeArray" then return invalid
+    if type(parsed.metas) = "roArray" then return parsed.metas
+    if type(parsed.channels) = "roArray" then return parsed.channels
+    if type(parsed.canais) = "roArray" then return parsed.canais
+    if type(parsed.items) = "roArray" then return parsed.items
+    return invalid
+end function
+
+function normalizeLiveItem(raw as Object, acctBase as String) as Object
+    if type(raw) <> "roAssociativeArray" then return invalid
+    cid = getStrField(raw, ["id", "channel_id"])
+    cname = getStrField(raw, ["name", "title"])
+    if cname = "" then return invalid
+    if cid = "" then cid = cname
+
+    grp = getStrField(raw, ["group", "group_title", "category", "categoria"])
+    if grp = "" and raw.genres <> invalid then
+        if type(raw.genres) = "roArray" and raw.genres.Count() > 0 then
+            grp = raw.genres[0].ToStr().Trim()
+        else if type(raw.genres) = "roString" or type(raw.genres) = "String" then
+            grp = raw.genres.Trim()
+        end if
+    end if
+    if grp = "" and raw.genre <> invalid then
+        if type(raw.genre) = "roArray" and raw.genre.Count() > 0 then
+            grp = raw.genre[0].ToStr().Trim()
+        else if type(raw.genre) = "roString" or type(raw.genre) = "String" then
+            grp = raw.genre.Trim()
+        end if
+    end if
+    if grp = "" then grp = "Outros"
+
+    logo = getStrField(raw, ["logo", "poster"])
+    if logo = "" then logo = "pkg:/images/fallback_channel.png"
+    bg = "pkg:/images/login_fundo.jpg"
+
+    sUrl = getStrField(raw, ["url", "streamUrl"])
+    needsRes = false
+    if sUrl = "" then
+        sUrl = acctBase + "/bestcine-tv/stream/" + cid + ".json"
+        needsRes = true
+    end if
+
+    desc = getStrField(raw, ["description"])
+    if desc = "" then desc = "Canal ao vivo · " + grp
+
+    return {
+        id: cid,
+        tmdbId: "",
+        title: cname,
+        category: grp,
+        subtitle: "AO VIVO · " + grp,
+        mediaType: "tv",
+        poster: logo,
+        backdrop: bg,
+        streamUrl: sUrl,
+        streamFormat: detectStreamFormat(sUrl),
+        description: desc,
+        isLive: true,
+        needsResolve: needsRes
+    }
+end function
+
+function doLoadEpisodes(base as String, token as String, seriesId as String, tmdbId as String) as Object
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+    episodes = []
+
+    tid = tmdbId
+    if (tid = invalid or tid = "") and Left(seriesId, 5) = "tmdb:" then
+        tid = Mid(seriesId, 6)
+    end if
+
+    ' 1. Resolve via TMDB pt-BR (gets imdb_id + all seasons/episodes in Portuguese!)
+    if tid <> "" then
+        showResp = tmdbGet("/tv/" + tid + "?language=pt-BR&append_to_response=external_ids")
+        if showResp.code >= 200 and showResp.code < 300 and showResp.body <> "" then
+            showData = ParseJson(showResp.body)
+            if type(showData) = "roAssociativeArray" then
+                imdbId = ""
+                if type(showData.external_ids) = "roAssociativeArray" then
+                    imdbId = getStrField(showData.external_ids, ["imdb_id"])
+                end if
+                streamBaseId = imdbId
+                if streamBaseId = "" then streamBaseId = "tmdb:" + tid
+
+                seasonsArr = []
+                if type(showData.seasons) = "roArray" then
+                    for each s in showData.seasons
+                        if type(s) = "roAssociativeArray" and s.season_number <> invalid then
+                            sn = Val(s.season_number.ToStr())
+                            if sn > 0 and seasonsArr.Count() < 5 then
+                                seasonsArr.Push(sn)
+                            end if
+                        end if
+                    end for
+                end if
+                if seasonsArr.Count() = 0 then seasonsArr.Push(1)
+
+                for each sNum in seasonsArr
+                    sResp = tmdbGet("/tv/" + tid + "/season/" + sNum.ToStr().Trim() + "?language=pt-BR")
+                    if sResp.code >= 200 and sResp.code < 300 and sResp.body <> "" then
+                        sData = ParseJson(sResp.body)
+                        if type(sData) = "roAssociativeArray" and type(sData.episodes) = "roArray" then
+                            for each ep in sData.episodes
+                                if type(ep) = "roAssociativeArray" then
+                                    eNum = 1
+                                    if ep.episode_number <> invalid then eNum = Val(ep.episode_number.ToStr())
+                                    epName = getStrField(ep, ["name"])
+                                    if epName = "" then epName = "Episódio " + eNum.ToStr().Trim()
+                                    epId = streamBaseId + ":" + sNum.ToStr().Trim() + ":" + eNum.ToStr().Trim()
+                                    episodes.Push({
+                                        id: epId,
+                                        tmdbId: tid,
+                                        title: "T" + sNum.ToStr().Trim() + "E" + eNum.ToStr().Trim() + " · " + epName,
+                                        streamUrl: acctBase + "/bestcine-vod/stream/series/" + epId + ".json",
+                                        mediaType: "series",
+                                        isLive: false,
+                                        needsResolve: true
+                                    })
+                                end if
+                            end for
+                        end if
+                    end if
+                end for
+            end if
+        end if
+    end if
+
+    ' 2. Fallback to Cinemeta if seriesId is an IMDb tt... ID
+    if episodes.Count() = 0 and Left(seriesId, 2) = "tt" then
+        resp = httpGetSigned("https://v3-cinemeta.strem.io/meta/series/" + seriesId + ".json", "", 10000)
+        if resp.code >= 200 and resp.code < 300 and resp.body <> "" then
+            parsed = ParseJson(resp.body)
+            if type(parsed) = "roAssociativeArray" and type(parsed.meta) = "roAssociativeArray" and type(parsed.meta.videos) = "roArray" then
+                for each v in parsed.meta.videos
+                    if type(v) = "roAssociativeArray" and v.season <> invalid then
+                        sNum = Val(v.season.ToStr())
+                        eNum = 1
+                        if v.episode <> invalid then eNum = Val(v.episode.ToStr())
+                        if sNum > 0 then
+                            epId = seriesId + ":" + sNum.ToStr().Trim() + ":" + eNum.ToStr().Trim()
+                            epName = getStrField(v, ["title", "name"])
+                            if epName = "" then epName = "Episódio " + eNum.ToStr().Trim()
+                            episodes.Push({
+                                id: epId,
+                                tmdbId: tid,
+                                title: "T" + sNum.ToStr().Trim() + "E" + eNum.ToStr().Trim() + " · " + epName,
+                                streamUrl: acctBase + "/bestcine-vod/stream/series/" + epId + ".json",
+                                mediaType: "series",
+                                isLive: false,
+                                needsResolve: true
+                            })
+                        end if
+                    end if
+                end for
+            end if
+        end if
+    end if
+
+    if episodes.Count() = 0 then
+        epId = seriesId + ":1:1"
+        episodes.Push({
+            id: epId,
+            tmdbId: tid,
+            title: "T1E1 · Episódio 1",
+            streamUrl: acctBase + "/bestcine-vod/stream/series/" + epId + ".json",
+            mediaType: "series",
+            isLive: false,
+            needsResolve: true
+        })
+    end if
+
+    return { ok: true, episodes: episodes }
+end function
+
+function doResolveStream(base as String, token as String, streamEndpoint as String, mediaType as String, tmdbId as String) as Object
+    if streamEndpoint = invalid or streamEndpoint = "" then
+        return { ok: false, error: "Link de transmissão vazio." }
+    end if
+
+    if Instr(1, LCase(streamEndpoint), ".json") = 0 then
+        return {
+            ok: true,
+            streams: [{
+                name: "Direto",
+                url: streamEndpoint,
+                format: detectStreamFormat(streamEndpoint),
+                headers: ["User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36"]
+            }]
+        }
+    end if
+
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+
+    ' If this is a TMDB VOD movie/series without IMDb ID yet, resolve external_ids first!
+    targetUrl = streamEndpoint
+    if Instr(1, targetUrl, "/tmdb:") > 0 and mediaType <> "tv" then
+        tid = tmdbId
+        if tid = invalid or tid = "" then
+            p = Instr(1, targetUrl, "/tmdb:")
+            tail = Mid(targetUrl, p + 6)
+            dot = Instr(1, tail, ".")
+            col = Instr(1, tail, ":")
+            cut = dot
+            if col > 0 and (cut = 0 or col < cut) then cut = col
+            if cut > 1 then tid = Left(tail, cut - 1)
+        end if
+        if tid <> "" then
+            tmdbType = "movie"
+            if mediaType = "series" then tmdbType = "tv"
+            extResp = tmdbGet("/" + tmdbType + "/" + tid + "/external_ids")
+            if extResp.code >= 200 and extResp.code < 300 and extResp.body <> "" then
+                extData = ParseJson(extResp.body)
+                imdbId = getStrField(extData, ["imdb_id"])
+                if imdbId <> "" then
+                    targetUrl = targetUrl.Replace("tmdb:" + tid, imdbId)
+                end if
+            end if
+        end if
+    end if
+
+    resp = httpGetSigned(targetUrl, token)
+    streamsOut = parseStreamsList(resp.body)
+
+    ' Also try original tmdb: URL if IMDb URL came back empty
+    if streamsOut.Count() = 0 and targetUrl <> streamEndpoint then
+        resp2 = httpGetSigned(streamEndpoint, token)
+        streamsOut = parseStreamsList(resp2.body)
+    end if
+
+    ' Fallback to generic /stream/ route if /bestcine-vod/stream/ came back empty
+    if streamsOut.Count() = 0 and Instr(1, targetUrl, "/bestcine-vod/stream/") > 0 then
+        altUrl = targetUrl.Replace("/bestcine-vod/stream/", "/stream/")
+        altResp = httpGetSigned(altUrl, token)
+        streamsOut = parseStreamsList(altResp.body)
+    end if
+
+    if streamsOut.Count() > 0 then
+        return { ok: true, streams: streamsOut }
+    end if
+
+    return { ok: false, error: "Nenhuma fonte reproduzível encontrada (HTTP " + resp.code.ToStr().Trim() + ")." }
+end function
+
+function parseStreamsList(body as String) as Object
+    out = []
+    if body = invalid or body = "" then return out
+    data = ParseJson(body)
+    if type(data) <> "roAssociativeArray" then return out
+
+    rawList = []
+    if type(data.streams) = "roArray" then
+        rawList = data.streams
+    else if data.url <> invalid then
+        rawList.Push(data)
+    end if
+
+    for each st in rawList
+        if type(st) = "roAssociativeArray" then
+            u = getStrField(st, ["url", "externalUrl"])
+            if u <> "" and (Left(LCase(u), 7) = "http://" or Left(LCase(u), 8) = "https://") then
+                sName = getStrField(st, ["title", "name", "description"])
+                if sName = "" then sName = "Fonte " + (out.Count() + 1).ToStr().Trim()
+                sName = sName.Replace(Chr(10), " · ").Replace(Chr(13), "")
+
+                hdrs = []
+                hasUA = false
+                if type(st.behaviorHints) = "roAssociativeArray" and type(st.behaviorHints.proxyHeaders) = "roAssociativeArray" and type(st.behaviorHints.proxyHeaders.request) = "roAssociativeArray" then
+                    reqHdrs = st.behaviorHints.proxyHeaders.request
+                    for each hk in reqHdrs
+                        hv = reqHdrs[hk]
+                        if type(hv) = "roString" or type(hv) = "String" then
+                            hdrs.Push(hk + ": " + hv)
+                            if LCase(hk) = "user-agent" then hasUA = true
+                        end if
+                    end for
+                end if
+                if not hasUA then
+                    hdrs.Push("User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36")
+                end if
+
+                out.Push({ name: sName, url: u, format: detectStreamFormat(u), headers: hdrs })
+            end if
+        end if
+    end for
+    return out
+end function
+
+function detectStreamFormat(u as String) as String
+    low = LCase(u)
+    if Instr(1, low, ".mpd") > 0 then return "dash"
+    if Instr(1, low, ".mp4") > 0 then return "mp4"
+    if Instr(1, low, ".mkv") > 0 then return "mkv"
+    return "hls"
+end function
+
+function getStrField(obj as Object, keys as Object) as String
+    if type(obj) <> "roAssociativeArray" then return ""
+    for each k in keys
+        if obj.DoesExist(k) and obj[k] <> invalid then
+            t = type(obj[k])
+            if t = "roString" or t = "String" then
+                v = obj[k].Trim()
+                if v <> "" then return v
+            else if t = "roInt" or t = "Integer" or t = "roLongInteger" then
+                return obj[k].ToStr().Trim()
+            end if
+        end if
+    end for
+    return ""
+end function
+
+function parseM3uPlaylist(raw as String) as Object
+    items = []
+    lines = raw.Split(Chr(10))
+    curTitle = ""
+    curGroup = "Lista M3U"
+    curLogo = "pkg:/images/fallback_channel.png"
+
+    for each line in lines
+        l = line.Trim()
+        if Left(l, 7) = "#EXTINF" then
+            curTitle = ""
+            curGroup = "Lista M3U"
+            curLogo = "pkg:/images/fallback_channel.png"
+            commaPos = Instr(1, l, ",")
+            if commaPos > 0 then curTitle = Mid(l, commaPos + 1).Trim()
+            grpPos = Instr(1, l, "group-title=")
+            if grpPos > 0 then
+                subG = Mid(l, grpPos + 13)
+                qEnd = Instr(1, subG, Chr(34))
+                if qEnd > 1 then curGroup = Left(subG, qEnd - 1)
+            end if
+            logoPos = Instr(1, l, "tvg-logo=")
+            if logoPos > 0 then
+                subL = Mid(l, logoPos + 10)
+                qEnd2 = Instr(1, subL, Chr(34))
+                if qEnd2 > 1 then curLogo = Left(subL, qEnd2 - 1)
+            end if
+        else if l <> "" and Left(l, 1) <> "#" then
+            if curTitle = "" then curTitle = "Canal " + (items.Count() + 1).ToStr().Trim()
+            items.Push({
+                id: "m3u_" + (items.Count() + 1).ToStr().Trim(),
+                tmdbId: "",
+                title: curTitle,
+                category: curGroup,
+                subtitle: "AO VIVO · " + curGroup,
+                mediaType: "tv",
+                poster: curLogo,
+                backdrop: "pkg:/images/login_fundo.jpg",
+                streamUrl: l,
+                streamFormat: detectStreamFormat(l),
+                description: "Canal M3U · " + curGroup,
+                isLive: true,
+                needsResolve: false
+            })
+            curTitle = ""
+        end if
+    end for
+    return items
+end function
