@@ -10,7 +10,14 @@ sub executeTask()
         base = Left(base, Len(base) - 1)
     end while
 
-    if act = "init_qr" then
+    if act = "sync_remote_config" then
+        m.top.result = doSyncRemoteConfig()
+    else if act = "init_qr" then
+        doSyncRemoteConfig()
+        base = BestCine_GetBaseUrl()
+        while Right(base, 1) = "/"
+            base = Left(base, Len(base) - 1)
+        end while
         m.top.result = doInitQr(base)
     else if act = "poll_qr" then
         m.top.result = doPollQr(base, m.top.deviceCode)
@@ -225,12 +232,61 @@ function doCheckToken(base as String, token as String) as Object
     return { valid: true }
 end function
 
+function doSyncRemoteConfig() as Object
+    dt = CreateObject("roDateTime")
+    ts = dt.AsSeconds().ToStr().Trim()
+
+    candidates = []
+    customUrl = BestCine_GetConfigUrl()
+    if customUrl <> "" then
+        candidates.Push({ label: "custom", url: customUrl })
+    end if
+    candidates.Push({ label: "Beta", url: "https://raw.githubusercontent.com/Killerman47/Bestcine-tv-roku/Beta/config.json" })
+    candidates.Push({ label: "main", url: "https://raw.githubusercontent.com/Killerman47/Bestcine-tv-roku/main/config.json" })
+    candidates.Push({ label: "master", url: "https://raw.githubusercontent.com/Killerman47/Bestcine-tv-roku/master/config.json" })
+
+    for each cand in candidates
+        sep = "?"
+        if Instr(1, cand.url, "?") > 0 then sep = "&"
+        fullUrl = cand.url + sep + "t=" + ts
+        resp = httpGetSigned(fullUrl, "", 7000)
+        if resp.code >= 200 and resp.code < 300 and resp.body <> "" then
+            parsed = ParseJson(resp.body)
+            if type(parsed) = "roAssociativeArray" then
+                BestCine_SaveRemoteConfig(parsed)
+                return { ok: true, source: cand.label, config: parsed }
+            end if
+        end if
+    end for
+
+    cached = BestCine_GetRemoteConfig()
+    return { ok: false, source: "local", config: cached }
+end function
+
 function doLoadCatalog(base as String, token as String, m3uUrl as String) as Object
     channels = []
     movies = []
     series = []
     rows = []
     diagNotes = []
+
+    ' 0. Pull remote config.json from GitHub (Beta -> main -> master) before loading catalogs!
+    cfgSync = doSyncRemoteConfig()
+    remoteCfg = cfgSync.config
+    diagNotes.Push("cfg:" + cfgSync.source)
+
+    ' Re-resolve base URL in case config.json updated it
+    effBase = BestCine_GetBaseUrl()
+    if effBase <> "" then base = effBase
+    while Right(base, 1) = "/"
+        base = Left(base, Len(base) - 1)
+    end while
+
+    ' Apply remote M3U URL if user has not set a custom local M3U
+    effM3u = m3uUrl
+    if (effM3u = invalid or effM3u = "") and remoteCfg <> invalid and remoteCfg.m3u_url <> invalid and type(remoteCfg.m3u_url) = "roString" then
+        effM3u = remoteCfg.m3u_url.Trim()
+    end if
 
     acctBase = base
     if token <> "" then acctBase = base + "/" + token
@@ -252,9 +308,9 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         end if
     end if
 
-    ' 3. Optional user M3U list
-    if m3uUrl <> invalid and m3uUrl <> "" then
-        m3uResp = httpGetSigned(m3uUrl, "")
+    ' 3. Optional user or remote config M3U list
+    if effM3u <> invalid and effM3u <> "" then
+        m3uResp = httpGetSigned(effM3u, "")
         if m3uResp.code >= 200 and m3uResp.code < 300 and m3uResp.body <> "" then
             for each c in parseM3uPlaylist(m3uResp.body)
                 channels.Push(c)
@@ -344,6 +400,8 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         series: series,
         rows: rows,
         tvCategories: groupOrder,
+        remoteConfig: remoteCfg,
+        configSource: cfgSync.source,
         diag: diagStr
     }
 end function

@@ -1,6 +1,41 @@
 ' ============================================================================
-' BestCine TV v1.1.17 - Session Registry & Exact HMAC-SHA256 Request Signing
+' BestCine TV v1.1.23 - Session Registry, Remote GitHub Config & HMAC Signing
 ' ============================================================================
+
+function BestCine_GetAppVersion() as String
+    return "v1.1.23"
+end function
+
+function BestCine_GetRemoteConfig() as Object
+    sec = CreateObject("roRegistrySection", "BestCineRemote")
+    if sec.Exists("config_json") then
+        raw = sec.Read("config_json")
+        parsed = ParseJson(raw)
+        if type(parsed) = "roAssociativeArray" then return parsed
+    end if
+    return {}
+end function
+
+sub BestCine_SaveRemoteConfig(cfg as Object)
+    if type(cfg) <> "roAssociativeArray" then return
+    sec = CreateObject("roRegistrySection", "BestCineRemote")
+    sec.Write("config_json", FormatJson(cfg))
+    sec.Flush()
+end sub
+
+function BestCine_GetConfigUrl() as String
+    sec = CreateObject("roRegistrySection", "BestCineRemote")
+    if sec.Exists("config_url") then
+        return sec.Read("config_url").Trim()
+    end if
+    return ""
+end function
+
+sub BestCine_SaveConfigUrl(url as String)
+    sec = CreateObject("roRegistrySection", "BestCineRemote")
+    sec.Write("config_url", url.Trim())
+    sec.Flush()
+end sub
 
 function BestCine_GetBaseUrl() as String
     sec = CreateObject("roRegistrySection", "BestCineAuth")
@@ -8,19 +43,54 @@ function BestCine_GetBaseUrl() as String
         u = sec.Read("base_url").Trim()
         if u <> "" then return u
     end if
+    cfg = BestCine_GetRemoteConfig()
+    if cfg.base_url <> invalid and type(cfg.base_url) = "roString" and cfg.base_url.Trim() <> "" then
+        clean = cfg.base_url.Trim()
+        while Right(clean, 1) = "/"
+            clean = Left(clean, Len(clean) - 1)
+        end while
+        return clean
+    end if
     return "https://bestcine.dpdns.org"
 end function
 
 sub BestCine_SaveBaseUrl(url as String)
     clean = url.Trim()
-    if clean = "" then clean = "https://bestcine.dpdns.org"
     while Right(clean, 1) = "/"
         clean = Left(clean, Len(clean) - 1)
     end while
     sec = CreateObject("roRegistrySection", "BestCineAuth")
-    sec.Write("base_url", clean)
+    if clean = "" then
+        sec.Delete("base_url")
+    else
+        sec.Write("base_url", clean)
+    end if
     sec.Flush()
 end sub
+
+function BestCine_GetClientVersion() as String
+    cfg = BestCine_GetRemoteConfig()
+    if cfg.client_version <> invalid and type(cfg.client_version) = "roString" and cfg.client_version.Trim() <> "" then
+        return cfg.client_version.Trim()
+    end if
+    return "1.1.17"
+end function
+
+function BestCine_GetHmacKey() as String
+    cfg = BestCine_GetRemoteConfig()
+    if cfg.hmac_key <> invalid and type(cfg.hmac_key) = "roString" and cfg.hmac_key.Trim() <> "" then
+        return cfg.hmac_key.Trim()
+    end if
+    return "5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164"
+end function
+
+function BestCine_GetTmdbKey() as String
+    cfg = BestCine_GetRemoteConfig()
+    if cfg.tmdb_key <> invalid and type(cfg.tmdb_key) = "roString" and cfg.tmdb_key.Trim() <> "" then
+        return cfg.tmdb_key.Trim()
+    end if
+    return "01926d2187b6a5d861eefc750e9df3e3"
+end function
 
 function BestCine_LoadSession() as Object
     sec = CreateObject("roRegistrySection", "BestCineAuth")
@@ -66,15 +136,11 @@ sub BestCine_ClearSession()
     sec.Flush()
 end sub
 
-' Exact signing routine reverse-engineered from BestCineTV Android libmain.so:
-' Signs any URL containing "/bestcine-tv/" or "/bestcine-vod/" and a token segment ("/bc_..." or "/<token>/...").
-' Message format: "<token>|<path_from_token_without_query>|<unix_ts>"
 sub BestCine_SignUrlIfNeeded(urlTransfer as Object, fullUrl as String, fallbackToken as String)
     if Instr(1, fullUrl, "/bestcine-tv/") = 0 and Instr(1, fullUrl, "/bestcine-vod/") = 0 then
         return
     end if
 
-    ' Locate "/bc_" first (exact match to official client), otherwise "/<fallbackToken>/"
     segPos = Instr(1, fullUrl, "/bc_")
     if segPos = 0 and fallbackToken <> "" then
         segPos = Instr(1, fullUrl, "/" + fallbackToken + "/")
@@ -82,13 +148,11 @@ sub BestCine_SignUrlIfNeeded(urlTransfer as Object, fullUrl as String, fallbackT
     if segPos = 0 then return
 
     pathFromToken = Mid(fullUrl, segPos)
-    ' Strip query string if present (strchr(..., '?'))
     qPos = Instr(1, pathFromToken, "?")
     if qPos > 0 then
         pathFromToken = Left(pathFromToken, qPos - 1)
     end if
 
-    ' Extract token between leading "/" and next "/"
     afterSlash = Mid(pathFromToken, 2)
     nextSlash = Instr(1, afterSlash, "/")
     if nextSlash <= 1 then return
@@ -97,12 +161,12 @@ sub BestCine_SignUrlIfNeeded(urlTransfer as Object, fullUrl as String, fallbackT
     dt = CreateObject("roDateTime")
     ts = dt.AsSeconds().ToStr().Trim()
 
-    urlTransfer.AddHeader("X-BestCine-Client", "BestCine-TV/1.1.17")
+    urlTransfer.AddHeader("X-BestCine-Client", "BestCine-TV/" + BestCine_GetClientVersion())
     urlTransfer.AddHeader("X-BestCine-Ts", ts)
 
     hmac = CreateObject("roHMAC")
     keyBa = CreateObject("roByteArray")
-    keyBa.FromAsciiString("5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164")
+    keyBa.FromAsciiString(BestCine_GetHmacKey())
     if hmac.Setup("sha256", keyBa) = 0 then
         msgStr = tok + "|" + pathFromToken + "|" + ts
         msgBa = CreateObject("roByteArray")
@@ -161,8 +225,4 @@ function BestCine_IsFavorite(itemId as String) as Boolean
         if f.id = itemId then return true
     end for
     return false
-end function
-
-function BestCine_GetTmdbKey() as String
-    return "01926d2187b6a5d861eefc750e9df3e3"
 end function

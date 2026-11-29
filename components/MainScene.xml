@@ -108,7 +108,7 @@
                 <Label translation="[20, 968]" width="220" height="44" wrap="true" text="Voltar ou * abre o menu" color="#6B83B3">
                     <Font role="font" uri="font:SmallestSystemFont" size="14" />
                 </Label>
-                <Label translation="[20, 1022]" width="220" height="24" text="BestCine TV v1.1.21" color="#4E628C">
+                <Label translation="[20, 1022]" width="220" height="24" text="BestCine TV v1.1.23" color="#4E628C">
                     <Font role="font" uri="font:SmallestSystemFont" size="14" />
                 </Label>
             </Group>
@@ -135,6 +135,12 @@
                 <Label id="heroTagLbl" width="195" height="30" horizAlign="center" vertAlign="center" text="BESTCINE TV" color="#FFFFFF">
                     <Font role="font" uri="font:SmallestBoldSystemFont" size="14" />
                 </Label>
+                <Group id="remoteNoticePill" translation="[210, 0]" visible="false">
+                    <Rectangle width="1060" height="30" color="#132554" />
+                    <Label id="remoteNoticeLbl" translation="[14, 0]" width="1032" height="30" vertAlign="center" text="" color="#93C5FD" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="font:SmallestBoldSystemFont" size="14" />
+                    </Label>
+                </Group>
 
                 <Label id="heroTitleLbl" translation="[0, 40]" width="1260" height="52" text="Carregando catálogo BestCine..." color="#FFFFFF" ellipsizeOnBoundary="true">
                     <Font role="font" uri="font:LargeBoldSystemFont" size="40" />
@@ -465,32 +471,39 @@
                     </Label>
                 </Group>
 
-                <Group id="settingsBtnsGroup" translation="[0, 345]">
+                <Group id="settingsBtnsGroup" translation="[0, 338]">
                     <Group id="setBtn0" translation="[0, 0]">
-                        <Rectangle id="setBg0" width="800" height="66" color="#1D63FF" />
-                        <Label id="setTxt0" translation="[28, 17]" width="740" height="32" text="Atualizar catálogos e canais BestCine agora" color="#FFFFFF">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                        <Rectangle id="setBg0" width="840" height="60" color="#1D63FF" />
+                        <Label id="setTxt0" translation="[26, 14]" width="788" height="32" text="Sincronizar config.json do GitHub e atualizar catálogos" color="#FFFFFF">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn1" translation="[0, 82]">
-                        <Rectangle id="setBg1" width="800" height="66" color="#111D3E" />
-                        <Label id="setTxt1" translation="[28, 17]" width="740" height="32" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                    <Group id="setBtn1" translation="[0, 74]">
+                        <Rectangle id="setBg1" width="840" height="60" color="#111D3E" />
+                        <Label id="setTxt1" translation="[26, 14]" width="788" height="32" text="Editar URL do config.json remoto (GitHub)" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn2" translation="[0, 164]">
-                        <Rectangle id="setBg2" width="800" height="66" color="#111D3E" />
-                        <Label id="setTxt2" translation="[28, 17]" width="740" height="32" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                    <Group id="setBtn2" translation="[0, 148]">
+                        <Rectangle id="setBg2" width="840" height="60" color="#111D3E" />
+                        <Label id="setTxt2" translation="[26, 14]" width="788" height="32" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn3" translation="[0, 246]">
-                        <Rectangle id="setBg3" width="800" height="66" color="#111D3E" />
-                        <Label id="setTxt3" translation="[28, 17]" width="740" height="32" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="21" />
+                    <Group id="setBtn3" translation="[0, 222]">
+                        <Rectangle id="setBg3" width="840" height="60" color="#111D3E" />
+                        <Label id="setTxt3" translation="[26, 14]" width="788" height="32" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn4" translation="[0, 296]">
+                        <Rectangle id="setBg4" width="840" height="60" color="#111D3E" />
+                        <Label id="setTxt4" translation="[26, 14]" width="788" height="32" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
+                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
                         </Label>
                     </Group>
                 </Group>

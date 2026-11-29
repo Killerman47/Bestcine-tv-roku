@@ -37,6 +37,8 @@ sub init()
     m.heroBackdrop = m.top.findNode("heroBackdrop")
     m.heroThumb = m.top.findNode("heroThumb")
     m.heroTagLbl = m.top.findNode("heroTagLbl")
+    m.remoteNoticePill = m.top.findNode("remoteNoticePill")
+    m.remoteNoticeLbl = m.top.findNode("remoteNoticeLbl")
     m.heroTitleLbl = m.top.findNode("heroTitleLbl")
     m.heroMetaLbl = m.top.findNode("heroMetaLbl")
     m.heroDescLbl = m.top.findNode("heroDescLbl")
@@ -139,6 +141,7 @@ sub init()
     secLib = CreateObject("roRegistrySection", "BestCineLibrary")
     if secLib.Exists("m3u_url") then m.m3uUrl = secLib.Read("m3u_url")
 
+    applyRemoteConfigObject(BestCine_GetRemoteConfig(), "cache")
     updateSidebarVisuals()
     renderAllPillBars()
 
@@ -470,6 +473,11 @@ sub onCatalogLoaded()
     m.allMovies = res.movies
     m.allSeries = res.series
     m.allRows = res.rows
+    if res.remoteConfig <> invalid then
+        srcLbl = "local"
+        if res.configSource <> invalid then srcLbl = res.configSource
+        applyRemoteConfigObject(res.remoteConfig, srcLbl)
+    end if
     if res.diag <> invalid then
         m.accDiagLbl.text = "Diagnóstico: " + res.diag
     end if
@@ -924,8 +932,100 @@ sub updateHeroButtons()
     end if
 end sub
 
+sub applyRemoteConfigObject(cfg as Object, srcLabel as String)
+    if type(cfg) <> "roAssociativeArray" then return
+
+    if type(cfg.movie_genres) = "roArray" and cfg.movie_genres.Count() > 0 then
+        cleanM = []
+        for each g in cfg.movie_genres
+            if type(g) = "roAssociativeArray" and g.id <> invalid and g.name <> invalid then
+                cleanM.Push({ id: g.id.ToStr().Trim(), name: g.name.ToStr().Trim() })
+            end if
+        end for
+        if cleanM.Count() > 0 then
+            m.movieGenres = cleanM
+            if m.movieGenreIdx >= m.movieGenres.Count() then m.movieGenreIdx = 0
+        end if
+    end if
+
+    if type(cfg.series_genres) = "roArray" and cfg.series_genres.Count() > 0 then
+        cleanS = []
+        for each g in cfg.series_genres
+            if type(g) = "roAssociativeArray" and g.id <> invalid and g.name <> invalid then
+                cleanS.Push({ id: g.id.ToStr().Trim(), name: g.name.ToStr().Trim() })
+            end if
+        end for
+        if cleanS.Count() > 0 then
+            m.seriesGenres = cleanS
+            if m.seriesGenreIdx >= m.seriesGenres.Count() then m.seriesGenreIdx = 0
+        end if
+    end if
+
+    noticeMsg = ""
+    if cfg.notice <> invalid and type(cfg.notice) = "roString" and cfg.notice.Trim() <> "" then
+        noticeMsg = cfg.notice.Trim()
+    end if
+
+    if cfg.app_version <> invalid and type(cfg.app_version) = "roString" then
+        remVer = cfg.app_version.Trim()
+        curVer = BestCine_GetAppVersion()
+        if remVer <> "" and LCase(remVer) <> LCase(curVer) then
+            verMsg = "Nova versão disponível no GitHub: " + remVer + " (atual: " + curVer + ")"
+            if noticeMsg <> "" then
+                noticeMsg = verMsg + " · " + noticeMsg
+            else
+                noticeMsg = verMsg
+            end if
+        end if
+    end if
+
+    if m.remoteNoticePill <> invalid and m.remoteNoticeLbl <> invalid then
+        if noticeMsg <> "" then
+            m.remoteNoticeLbl.text = noticeMsg
+            m.remoteNoticePill.visible = true
+        else
+            m.remoteNoticePill.visible = false
+        end if
+    end if
+
+    if m.session <> invalid and m.accServerLbl <> invalid then
+        tokPreview = m.session.token
+        if Len(tokPreview) > 12 then tokPreview = Left(tokPreview, 12) + "..."
+        m.accServerLbl.text = "Servidor: " + BestCine_GetBaseUrl() + "/" + tokPreview + "  (Config: " + srcLabel + ")"
+    end if
+end sub
+
+sub openConfigUrlDialog()
+    dlg = CreateObject("roSGNode", "KeyboardDialog")
+    dlg.title = "URL do config.json (GitHub)"
+    curUrl = BestCine_GetConfigUrl()
+    if curUrl = "" then
+        curUrl = "https://raw.githubusercontent.com/Killerman47/Bestcine-tv-roku/Beta/config.json"
+    end if
+    dlg.text = curUrl
+    dlg.message = ["Deixe vazio para auto-detectar Beta/main em Killerman47/Bestcine-tv-roku:"]
+    dlg.buttons = ["Salvar e Sincronizar", "Usar Padrão", "Cancelar"]
+    dlg.ObserveField("buttonSelected", "onConfigUrlDialogBtn")
+    m.activeDialog = dlg
+    m.top.dialog = dlg
+end sub
+
+sub onConfigUrlDialogBtn()
+    btn = m.activeDialog.buttonSelected
+    txt = m.activeDialog.text.Trim()
+    m.top.dialog = invalid
+    if btn = 0 then
+        BestCine_SaveConfigUrl(txt)
+        loadBestCineCatalogs()
+    else if btn = 1 then
+        BestCine_SaveConfigUrl("")
+        loadBestCineCatalogs()
+    end if
+    focusSettings()
+end sub
+
 sub updateSettingsButtons()
-    for i = 0 to 3
+    for i = 0 to 4
         bg = m.top.findNode("setBg" + i.ToStr().Trim())
         if bg <> invalid then
             if m.focusZone = "settings" and i = m.settingsBtnIdx then
@@ -1262,7 +1362,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             end if
             return true
         else if key = "down" then
-            if m.settingsBtnIdx < 3 then
+            if m.settingsBtnIdx < 4 then
                 m.settingsBtnIdx = m.settingsBtnIdx + 1
                 updateSettingsButtons()
             end if
@@ -1274,10 +1374,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.settingsBtnIdx = 0 then
                 loadBestCineCatalogs()
             else if m.settingsBtnIdx = 1 then
-                openM3uDialog()
+                openConfigUrlDialog()
             else if m.settingsBtnIdx = 2 then
-                showLoginScreen()
+                openM3uDialog()
             else if m.settingsBtnIdx = 3 then
+                showLoginScreen()
+            else if m.settingsBtnIdx = 4 then
                 BestCine_ClearSession()
                 showLoginScreen()
             end if
