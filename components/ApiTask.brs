@@ -40,7 +40,6 @@ function createHttp(url as String) as Object
     http = CreateObject("roUrlTransfer")
     http.SetUrl(url)
     http.SetCertificatesFile("common:/certs/ca-bundle.crt")
-    http.InitClientCertificates()
     http.EnableEncodings(true)
     http.RetainBodyOnError(true)
     http.AddHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0 Safari/537.36")
@@ -495,9 +494,9 @@ function normalizeTmdbItem(raw as Object, mType as String, catName as String, ac
     pPath = getStrField(raw, ["poster_path"])
     bPath = getStrField(raw, ["backdrop_path"])
     poster = "pkg:/images/fallback_poster.png"
-    if pPath <> "" then poster = "https://image.tmdb.org/t/p/w500" + pPath
+    if pPath <> "" then poster = "https://image.tmdb.org/t/p/w342" + pPath
     bg = "pkg:/images/login_fundo.jpg"
-    if bPath <> "" then bg = "https://image.tmdb.org/t/p/w1280" + bPath
+    if bPath <> "" then bg = "https://image.tmdb.org/t/p/w780" + bPath
 
     relDate = getStrField(raw, ["release_date", "first_air_date"])
     yr = ""

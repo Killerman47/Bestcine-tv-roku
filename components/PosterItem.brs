@@ -37,6 +37,8 @@ sub applyLayout()
         m.posterImg.translation = [16, 12]
         m.posterImg.width = w - 32
         m.posterImg.height = artH - 18
+        m.posterImg.loadWidth = 300
+        m.posterImg.loadHeight = 160
         m.posterImg.loadDisplayMode = "scaleToFit"
         m.posterImg.loadingBitmapUri = "pkg:/images/fallback_channel.png"
         m.posterImg.failedBitmapUri = "pkg:/images/fallback_channel.png"
@@ -49,6 +51,8 @@ sub applyLayout()
         else
             m.posterImg.loadDisplayMode = "scaleToFit"
         end if
+        m.posterImg.loadWidth = 240
+        m.posterImg.loadHeight = 360
         m.posterImg.loadingBitmapUri = "pkg:/images/fallback_poster.png"
         m.posterImg.failedBitmapUri = "pkg:/images/fallback_poster.png"
     end if

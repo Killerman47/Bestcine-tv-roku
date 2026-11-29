@@ -1,9 +1,9 @@
 ' ============================================================================
-' BestCine TV v1.1.25 - Session Registry, Remote GitHub Config & HMAC Signing
+' BestCine TV v1.1.26 - Session Registry, Remote GitHub Config & HMAC Signing
 ' ============================================================================
 
 function BestCine_GetAppVersion() as String
-    return "v1.1.25"
+    return "v1.1.26"
 end function
 
 function BestCine_GetRemoteConfig() as Object

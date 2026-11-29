@@ -12,10 +12,10 @@
         <Group translation="[110, 44]">
             <Poster id="brandLogo" width="96" height="96" uri="pkg:/images/logo_bestcine.png" loadDisplayMode="scaleToFit" />
             <Label id="headerTitle" translation="[120, 12]" width="900" height="42" text="Entrar no BestCine TV" color="#FFFFFF">
-                <Font role="font" uri="font:LargeBoldSystemFont" size="36" />
+                <Font role="font" uri="pkg:/fonts/Bold.ttf" size="36" />
             </Label>
             <Label id="headerSub" translation="[120, 56]" width="1100" height="30" text="Conecte sua conta usando o QR Code ou código de pareamento abaixo" color="#8EA3CC">
-                <Font role="font" uri="font:SmallSystemFont" size="21" />
+                <Font role="font" uri="pkg:/fonts/Regular.ttf" size="21" />
             </Label>
         </Group>
 
@@ -32,7 +32,7 @@
                 <Poster translation="[187, 187]" width="56" height="56" uri="pkg:/images/qr_emblem.png" />
 
                 <Label id="qrHint" translation="[-20, 446]" width="470" height="30" horizAlign="center" text="Aponte a câmera do celular para o QR Code" color="#9CB0D9">
-                    <Font role="font" uri="font:SmallestBoldSystemFont" size="18" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                 </Label>
             </Group>
 
@@ -43,15 +43,15 @@
             <Group translation="[625, 55]">
                 <Rectangle width="230" height="34" color="#132554" />
                 <Label translation="[0, 0]" width="230" height="34" horizAlign="center" vertAlign="center" text="PAREAMENTO RÁPIDO" color="#4B8BFF">
-                    <Font role="font" uri="font:SmallestBoldSystemFont" size="15" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
                 </Label>
 
                 <Label translation="[0, 48]" width="1000" height="42" text="Aponte a câmera do celular e toque em Autorizar TV" color="#FFFFFF">
-                    <Font role="font" uri="font:MediumBoldSystemFont" size="28" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="28" />
                 </Label>
 
                 <Label id="verifyUrlLbl" translation="[0, 96]" width="1000" height="32" text="Ou acesse no navegador: https://bestcine.dpdns.org/tv" color="#8EA3CC">
-                    <Font role="font" uri="font:SmallSystemFont" size="21" />
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="21" />
                 </Label>
 
                 <!-- Code Box -->
@@ -59,10 +59,10 @@
                     <Rectangle width="520" height="112" color="#1D63FF" />
                     <Rectangle translation="[2, 2]" width="516" height="108" color="#080F22" />
                     <Label translation="[24, 14]" width="472" height="24" text="CÓDIGO DE AUTORIZAÇÃO DA TV" color="#6F89BD">
-                        <Font role="font" uri="font:SmallestBoldSystemFont" size="15" />
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
                     </Label>
                     <Label id="displayCodeLbl" translation="[24, 42]" width="472" height="56" text="---- ----" color="#FFFFFF">
-                        <Font role="font" uri="font:LargeBoldSystemFont" size="44" />
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="44" />
                     </Label>
                 </Group>
 
@@ -71,7 +71,7 @@
                     <Rectangle id="statusBox" width="980" height="58" color="#101C3D" />
                     <Rectangle id="statusDot" translation="[20, 21]" width="16" height="16" color="#1D63FF" />
                     <Label id="statusLbl" translation="[50, 14]" width="910" height="32" text="Gerando QR Code do BestCine, aguarde..." color="#D6E2FF">
-                        <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                     </Label>
                 </Group>
 
@@ -80,27 +80,27 @@
                     <Group id="btnRefresh" translation="[0, 0]">
                         <Rectangle id="btnRefreshBg" width="310" height="62" color="#1D63FF" />
                         <Label id="btnRefreshTxt" width="310" height="62" horizAlign="center" vertAlign="center" text="Gerar novo QR Code" color="#FFFFFF">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                         </Label>
                     </Group>
 
                     <Group id="btnManual" translation="[330, 0]">
                         <Rectangle id="btnManualBg" width="330" height="62" color="#131F42" />
                         <Label id="btnManualTxt" width="330" height="62" horizAlign="center" vertAlign="center" text="Inserir Token (bc_...)" color="#B4C2E0">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                         </Label>
                     </Group>
 
                     <Group id="btnServer" translation="[680, 0]">
                         <Rectangle id="btnServerBg" width="260" height="62" color="#131F42" />
                         <Label id="btnServerTxt" width="260" height="62" horizAlign="center" vertAlign="center" text="Alterar Servidor" color="#B4C2E0">
-                            <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                         </Label>
                     </Group>
                 </Group>
 
                 <Label id="serverHintLbl" translation="[0, 444]" width="980" height="24" text="Servidor ativo: https://bestcine.dpdns.org" color="#5D729E">
-                    <Font role="font" uri="font:SmallestSystemFont" size="16" />
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="16" />
                 </Label>
             </Group>
         </Group>
@@ -111,7 +111,7 @@
             <Rectangle translation="[2, 2]" width="1696" height="256" color="#0A1126" />
 
             <Label translation="[34, 22]" width="1200" height="34" text="Como entrar na sua conta após instalar" color="#FFFFFF">
-                <Font role="font" uri="font:MediumBoldSystemFont" size="24" />
+                <Font role="font" uri="pkg:/fonts/Bold.ttf" size="24" />
             </Label>
 
             <Group translation="[34, 72]">
@@ -119,10 +119,10 @@
                 <Rectangle translation="[1, 1]" width="523" height="153" color="#0E1733" />
                 <Rectangle translation="[22, 24]" width="38" height="38" color="#152B63" />
                 <Label translation="[22, 24]" width="38" height="38" horizAlign="center" vertAlign="center" text="1" color="#4B8BFF">
-                    <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                 </Label>
                 <Label translation="[76, 22]" width="425" height="110" wrap="true" text="Abra o BestCine no seu PC, celular ou Smart TV." color="#DCE6FA">
-                    <Font role="font" uri="font:SmallSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
                 </Label>
             </Group>
 
@@ -131,10 +131,10 @@
                 <Rectangle translation="[1, 1]" width="523" height="153" color="#0E1733" />
                 <Rectangle translation="[22, 24]" width="38" height="38" color="#152B63" />
                 <Label translation="[22, 24]" width="38" height="38" horizAlign="center" vertAlign="center" text="2" color="#4B8BFF">
-                    <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                 </Label>
                 <Label translation="[76, 22]" width="425" height="110" wrap="true" text="Na TV, aponte a câmera do celular para o QR Code na tela e toque em Autorizar TV." color="#DCE6FA">
-                    <Font role="font" uri="font:SmallSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
                 </Label>
             </Group>
 
@@ -143,10 +143,10 @@
                 <Rectangle translation="[1, 1]" width="523" height="153" color="#0E1733" />
                 <Rectangle translation="[22, 24]" width="38" height="38" color="#152B63" />
                 <Label translation="[22, 24]" width="38" height="38" horizAlign="center" vertAlign="center" text="3" color="#4B8BFF">
-                    <Font role="font" uri="font:SmallBoldSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
                 </Label>
                 <Label translation="[76, 22]" width="425" height="110" wrap="true" text="Pronto! Sua conta, preferências e perfis sincronizam automaticamente." color="#DCE6FA">
-                    <Font role="font" uri="font:SmallSystemFont" size="20" />
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
                 </Label>
             </Group>
         </Group>
