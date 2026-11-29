@@ -20,7 +20,7 @@ Cliente não oficial do **BestCine TV** desenvolvido em **BrightScript / SceneGr
 ## Como instalar na Roku TV (Modo Desenvolvedor)
 
 ### 1. Baixe o pacote pronto
-Acesse a aba **[Releases](https://github.com/Killerman47/Bestcine-tv-roku/releases)** deste repositório e baixe o arquivo `.zip` mais recente (`bestcine-tv-roku-v5.zip`).
+Acesse a aba **[Releases](https://github.com/Killerman47/Bestcine-tv-roku/releases)** deste repositório e baixe o arquivo `.zip` mais recente (`bestcine-tv-roku-v1.1.23.zip`).
 
 > **Importante:** não descompacte o `.zip` antes de enviar para a Roku.
 
