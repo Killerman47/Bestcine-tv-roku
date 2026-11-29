@@ -1,0 +1,89 @@
+{
+  "app_version": "v1.1.22",
+  "base_url": "https://bestcine.dpdns.org",
+  "client_version": "1.1.17",
+  "hmac_key": "5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164",
+  "tmdb_key": "01926d2187b6a5d861eefc750e9df3e3",
+  "m3u_url": "",
+  "notice": "",
+  "movie_genres": [
+    {
+      "id": "popular",
+      "name": "Populares"
+    },
+    {
+      "id": "now_playing",
+      "name": "Lançamentos"
+    },
+    {
+      "id": "top_rated",
+      "name": "Melhores"
+    },
+    {
+      "id": "28",
+      "name": "Ação"
+    },
+    {
+      "id": "35",
+      "name": "Comédia"
+    },
+    {
+      "id": "27",
+      "name": "Terror"
+    },
+    {
+      "id": "878",
+      "name": "Ficção"
+    },
+    {
+      "id": "16",
+      "name": "Animação"
+    },
+    {
+      "id": "18",
+      "name": "Drama"
+    }
+  ],
+  "series_genres": [
+    {
+      "id": "popular",
+      "name": "Populares"
+    },
+    {
+      "id": "on_the_air",
+      "name": "Lançamentos"
+    },
+    {
+      "id": "trending",
+      "name": "Em Alta"
+    },
+    {
+      "id": "top_rated",
+      "name": "Melhores"
+    },
+    {
+      "id": "18",
+      "name": "Drama"
+    },
+    {
+      "id": "35",
+      "name": "Comédia"
+    },
+    {
+      "id": "80",
+      "name": "Crime"
+    },
+    {
+      "id": "10759",
+      "name": "Ação"
+    },
+    {
+      "id": "16",
+      "name": "Animação"
+    },
+    {
+      "id": "10765",
+      "name": "Sci-Fi"
+    }
+  ]
+}
