@@ -108,7 +108,7 @@
                 <Label translation="[20, 968]" width="220" height="44" wrap="true" text="Voltar ou * abre o menu" color="#6B83B3">
                     <Font role="font" uri="font:SmallestSystemFont" size="14" />
                 </Label>
-                <Label translation="[20, 1022]" width="220" height="24" text="BestCine TV v1.1.23" color="#4E628C">
+                <Label id="appVerLbl" translation="[20, 1022]" width="260" height="24" text="BestCine TV" color="#4E628C">
                     <Font role="font" uri="font:SmallestSystemFont" size="14" />
                 </Label>
             </Group>
