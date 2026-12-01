@@ -43,7 +43,7 @@ Na tela que abrir:
 ### 3. Envie o aplicativo pelo navegador
 1. No computador ou celular conectado ao mesmo Wi-Fi da TV, abra o navegador e acesse `http://<IP-DA-ROKU>`.
 2. Faça login com usuário `rokudev` e a senha que você criou.
-3. Em **Upload**, selecione o arquivo `bestcine-tv-roku-v1.1.23.zip` e clique em **Install** (ou **Replace** se estiver atualizando).
+3. Em **Upload**, selecione o arquivo `bestcine-roku-tv.zip` e clique em **Install** (ou **Replace** se estiver atualizando).
 4. O app **BestCine TV** abrirá automaticamente na TV.
 
 ---
