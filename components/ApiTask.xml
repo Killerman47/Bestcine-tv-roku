@@ -2,10 +2,11 @@
 <component name="ApiTask" extends="Task">
     <interface>
         <field id="action" type="string" />
-        <field id="baseUrl" type="string" value="https://bestcine.dpdns.org" />
-        <field id="deviceCode" type="string" />
+        <field id="baseUrl" type="string" />
         <field id="token" type="string" />
+        <field id="deviceCode" type="string" />
         <field id="streamId" type="string" />
+        <field id="mediaId" type="string" />
         <field id="mediaType" type="string" />
         <field id="tmdbId" type="string" />
         <field id="genreId" type="string" />

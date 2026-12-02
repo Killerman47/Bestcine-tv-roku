@@ -1,7 +1,7 @@
 {
-  "app_version": "v1.1.26",
+  "app_version": "v1.1.27",
   "base_url": "https://bestcine.dpdns.org",
-  "client_version": "1.1.17",
+  "client_version": "1.1.18",
   "hmac_key": "5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164",
   "tmdb_key": "01926d2187b6a5d861eefc750e9df3e3",
   "m3u_url": "",
@@ -85,5 +85,6 @@
       "id": "10765",
       "name": "Sci-Fi"
     }
-  ]
+  ],
+  "extra_tv_addons": []
 }

@@ -33,6 +33,10 @@ sub executeTask()
         m.top.result = doResolveStream(base, m.top.token, m.top.streamId, m.top.mediaType, m.top.tmdbId)
     else if act = "load_episodes" then
         m.top.result = doLoadEpisodes(base, m.top.token, m.top.streamId, m.top.tmdbId)
+    else if act = "load_details" then
+        m.top.result = doLoadDetails(base, m.top.token, m.top.mediaType, m.top.mediaId, m.top.tmdbId)
+    else if act = "load_player_extras" then
+        m.top.result = doLoadPlayerExtras(m.top.mediaType, m.top.mediaId, m.top.tmdbId)
     end if
 end sub
 
@@ -315,6 +319,37 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
                 channels.Push(c)
             end for
         end if
+    end if
+
+    ' 3b. Extra TV Add-ons (Stremio-format manifest.json providers from Ajustes / remote config)
+    extraAddons = []
+    localAddons = BestCine_LoadExtraTvAddons()
+    for each la in localAddons
+        extraAddons.Push(la)
+    end for
+    if remoteCfg <> invalid and type(remoteCfg.extra_tv_addons) = "roArray" then
+        for each ra in remoteCfg.extra_tv_addons
+            if type(ra) = "roAssociativeArray" and ra.url <> invalid and ra.url <> "" then
+                dupA = false
+                for each ea in extraAddons
+                    if LCase(ea.url) = LCase(ra.url) then dupA = true
+                end for
+                if not dupA then extraAddons.Push(ra)
+            end if
+        end for
+    end if
+    extraTvCount = 0
+    for each addon in extraAddons
+        if type(addon) = "roAssociativeArray" and addon.url <> invalid and addon.url <> "" then
+            addonChs = fetchExtraTvAddonChannels(addon.name, addon.url)
+            for each ac in addonChs
+                channels.Push(ac)
+                extraTvCount = extraTvCount + 1
+            end for
+        end if
+    end for
+    if extraAddons.Count() > 0 then
+        diagNotes.Push("addons:" + extraTvCount.ToStr().Trim())
     end if
 
     ' 4. Official BestCine TMDB pt-BR Movies & Series (exact endpoints from libmain.so!)
@@ -685,10 +720,28 @@ function doLoadEpisodes(base as String, token as String, seriesId as String, tmd
                                     epName = getStrField(ep, ["name"])
                                     if epName = "" then epName = "Episódio " + eNum.ToStr().Trim()
                                     epId = streamBaseId + ":" + sNum.ToStr().Trim() + ":" + eNum.ToStr().Trim()
+                                    epPoster = "pkg:/images/fallback_poster.png"
+                                    sp = getStrField(showData, ["poster_path"])
+                                    if sp <> "" then epPoster = "https://image.tmdb.org/t/p/w342" + sp
+                                    epBg = "pkg:/images/login_fundo.jpg"
+                                    sb = getStrField(showData, ["backdrop_path"])
+                                    if sb <> "" then epBg = "https://image.tmdb.org/t/p/w780" + sb
+                                    epDesc = getStrField(ep, ["overview"])
+                                    if epDesc = "" then epDesc = getStrField(showData, ["overview"])
+                                    showName = getStrField(showData, ["name"])
+                                    epLabel = "T" + sNum.ToStr().Trim() + "E" + eNum.ToStr().Trim() + " · " + epName
                                     episodes.Push({
                                         id: epId,
                                         tmdbId: tid,
-                                        title: "T" + sNum.ToStr().Trim() + "E" + eNum.ToStr().Trim() + " · " + epName,
+                                        imdbId: imdbId,
+                                        seriesTitle: showName,
+                                        seasonNum: sNum,
+                                        episodeNum: eNum,
+                                        title: epLabel,
+                                        subtitle: showName + " · " + epLabel,
+                                        poster: epPoster,
+                                        backdrop: epBg,
+                                        description: epDesc,
                                         streamUrl: acctBase + "/bestcine-vod/stream/series/" + epId + ".json",
                                         mediaType: "series",
                                         isLive: false,
@@ -839,7 +892,8 @@ function parseStreamsList(body as String) as Object
             if u <> "" and (Left(LCase(u), 7) = "http://" or Left(LCase(u), 8) = "https://") then
                 sName = getStrField(st, ["title", "name", "description"])
                 if sName = "" then sName = "Fonte " + (out.Count() + 1).ToStr().Trim()
-                sName = sName.Replace(Chr(10), " · ").Replace(Chr(13), "")
+                sName = stripNonLatin1(sName.Replace(Chr(10), " · ").Replace(Chr(13), ""))
+                if sName = "" then sName = "Fonte " + (out.Count() + 1).ToStr().Trim()
 
                 hdrs = []
                 hasUA = false
@@ -936,4 +990,472 @@ function parseM3uPlaylist(raw as String) as Object
         end if
     end for
     return items
+end function
+
+
+' ============================================================================
+' v1.1.27 ENHANCEMENTS: SANITIZER, EXTRA TV ADD-ONS, DETAILS, INTRODB & SUBS
+' ============================================================================
+function stripNonLatin1(raw as String) as String
+    if raw = invalid or raw = "" then return ""
+    out = ""
+    prevSpace = false
+    n = Len(raw)
+    for i = 1 to n
+        ch = Mid(raw, i, 1)
+        code = Asc(ch)
+        if (code >= 32 and code <= 126) or (code >= 160 and code <= 255) then
+            if ch = " " then
+                if not prevSpace then
+                    out = out + " "
+                    prevSpace = true
+                end if
+            else
+                out = out + ch
+                prevSpace = false
+            end if
+        else if code = 8212 or code = 8211 then
+            out = out + "-"
+            prevSpace = false
+        else if code = 183 or code = 8226 then
+            out = out + "·"
+            prevSpace = false
+        end if
+    end for
+    return out.Trim()
+end function
+
+function urlEscapeStr(rawStr as String) as String
+    if rawStr = invalid or rawStr = "" then return ""
+    ut = CreateObject("roUrlTransfer")
+    return ut.Escape(rawStr)
+end function
+
+function fetchExtraTvAddonChannels(providerName as String, manifestUrl as String) as Object
+    out = []
+    if manifestUrl = invalid or manifestUrl.Trim() = "" then return out
+
+    cleanUrl = manifestUrl.Trim()
+    if Left(LCase(cleanUrl), 7) <> "http://" and Left(LCase(cleanUrl), 8) <> "https://" then
+        cleanUrl = "https://" + cleanUrl
+    end if
+    while Right(cleanUrl, 1) = "/"
+        cleanUrl = Left(cleanUrl, Len(cleanUrl) - 1)
+    end while
+
+    addonBase = cleanUrl
+    if Len(addonBase) > 14 and Right(LCase(addonBase), 14) = "/manifest.json" then
+        addonBase = Left(addonBase, Len(addonBase) - 14)
+    else
+        cleanUrl = addonBase + "/manifest.json"
+    end if
+    while Right(addonBase, 1) = "/"
+        addonBase = Left(addonBase, Len(addonBase) - 1)
+    end while
+
+    manResp = httpGetSigned(cleanUrl, "", 9000)
+    if manResp.code < 200 or manResp.code >= 300 or manResp.body = "" then return out
+    manData = ParseJson(manResp.body)
+    if type(manData) <> "roAssociativeArray" or type(manData.catalogs) <> "roArray" then return out
+
+    pName = stripNonLatin1(providerName)
+    if pName = "" then pName = stripNonLatin1(getStrField(manData, ["name"]))
+    if pName = "" then pName = "TV Extra"
+
+    tvType = ""
+    tvCatId = ""
+    for each cat in manData.catalogs
+        if type(cat) = "roAssociativeArray" then
+            ct = LCase(getStrField(cat, ["type"]))
+            cid = getStrField(cat, ["id"])
+            if (ct = "tv" or ct = "channel" or ct = "channels") and cid <> "" then
+                tvType = ct
+                tvCatId = cid
+                exit for
+            end if
+        end if
+    end for
+    if tvCatId = "" then return out
+
+    catUrl = addonBase + "/catalog/" + tvType + "/" + urlEscapeStr(tvCatId) + ".json"
+    catResp = httpGetSigned(catUrl, "", 11000)
+    if catResp.code < 200 or catResp.code >= 300 or catResp.body = "" then return out
+
+    metas = extractMetasArray(ParseJson(catResp.body))
+    if metas = invalid then return out
+
+    lim = 120
+    if metas.Count() < lim then lim = metas.Count()
+    for i = 0 to lim - 1
+        raw = metas[i]
+        if type(raw) = "roAssociativeArray" then
+            cid = getStrField(raw, ["id", "channel_id"])
+            cname = stripNonLatin1(getStrField(raw, ["name", "title"]))
+            if cname <> "" then
+                if cid = "" then cid = cname
+                logo = getStrField(raw, ["logo", "poster"])
+                if logo = "" then logo = "pkg:/images/fallback_channel.png"
+                directUrl = getStrField(raw, ["url", "streamUrl"])
+                sUrl = directUrl
+                needsRes = false
+                if sUrl = "" then
+                    sUrl = addonBase + "/stream/" + tvType + "/" + urlEscapeStr(cid) + ".json"
+                    needsRes = true
+                end if
+                desc = stripNonLatin1(getStrField(raw, ["description"]))
+                if desc = "" then desc = "Canal ao vivo · " + pName
+                out.Push({
+                    id: pName + ":" + cid,
+                    tmdbId: "",
+                    title: cname,
+                    category: pName,
+                    subtitle: "AO VIVO · " + pName,
+                    mediaType: "tv",
+                    poster: logo,
+                    backdrop: "pkg:/images/login_fundo.jpg",
+                    streamUrl: sUrl,
+                    streamFormat: detectStreamFormat(sUrl),
+                    description: desc,
+                    isLive: true,
+                    needsResolve: needsRes
+                })
+            end if
+        end if
+    end for
+    return out
+end function
+
+function doLoadDetails(base as String, token as String, mediaType as String, mediaId as String, tmdbId as String) as Object
+    acctBase = base
+    if token <> "" then acctBase = base + "/" + token
+
+    mType = mediaType
+    if mType = invalid or mType = "" then mType = "movie"
+    tmdbKind = "movie"
+    if mType = "series" then tmdbKind = "tv"
+
+    tid = tmdbId
+    if (tid = invalid or tid = "") and mediaId <> invalid and Left(mediaId, 5) = "tmdb:" then
+        parts = Mid(mediaId, 6).Split(":")
+        if parts.Count() > 0 then tid = parts[0]
+    end if
+
+    imdbKnown = ""
+    if mediaId <> invalid and Left(mediaId, 2) = "tt" then
+        parts = mediaId.Split(":")
+        if parts.Count() > 0 then imdbKnown = parts[0]
+    end if
+
+    if tid = "" and imdbKnown <> "" then
+        fResp = tmdbGet("/find/" + imdbKnown + "?language=pt-BR&external_source=imdb_id")
+        if fResp.code >= 200 and fResp.code < 300 and fResp.body <> "" then
+            fData = ParseJson(fResp.body)
+            if type(fData) = "roAssociativeArray" then
+                arrKey = "movie_results"
+                if mType = "series" then arrKey = "tv_results"
+                if type(fData[arrKey]) = "roArray" and fData[arrKey].Count() > 0 then
+                    tid = getStrField(fData[arrKey][0], ["id"])
+                end if
+            end if
+        end if
+    end if
+
+    res = {
+        ok: false,
+        tmdbId: tid,
+        imdbId: imdbKnown,
+        runtimeStr: "",
+        genresStr: "",
+        ratingStr: "",
+        yearStr: "",
+        castStr: "",
+        directorStr: "",
+        overview: "",
+        similar: []
+    }
+    if tid = "" then return res
+
+    dResp = tmdbGet("/" + tmdbKind + "/" + tid + "?language=pt-BR&append_to_response=credits,similar,recommendations,external_ids")
+    if dResp.code < 200 or dResp.code >= 300 or dResp.body = "" then return res
+    d = ParseJson(dResp.body)
+    if type(d) <> "roAssociativeArray" then return res
+
+    res.ok = true
+    if type(d.external_ids) = "roAssociativeArray" then
+        im = getStrField(d.external_ids, ["imdb_id"])
+        if im <> "" then res.imdbId = im
+    end if
+
+    ov = stripNonLatin1(getStrField(d, ["overview"]))
+    if ov <> "" then res.overview = ov
+
+    rel = getStrField(d, ["release_date", "first_air_date"])
+    if Len(rel) >= 4 then res.yearStr = Left(rel, 4)
+
+    if d.vote_average <> invalid then
+        va = Val(d.vote_average.ToStr())
+        if va > 0 then
+            res.ratingStr = Left(Str(Int(va * 10 + 0.5) / 10.0).Trim(), 3)
+        end if
+    end if
+
+    if mType = "movie" then
+        if d.runtime <> invalid then
+            rt = Int(Val(d.runtime.ToStr()))
+            if rt > 0 then
+                hrs = Int(rt / 60)
+                mins = rt mod 60
+                if hrs > 0 then
+                    res.runtimeStr = hrs.ToStr().Trim() + "h " + mins.ToStr().Trim() + "min"
+                else
+                    res.runtimeStr = mins.ToStr().Trim() + " min"
+                end if
+            end if
+        end if
+    else
+        ns = 0
+        if d.number_of_seasons <> invalid then ns = Int(Val(d.number_of_seasons.ToStr()))
+        if ns = 1 then
+            res.runtimeStr = "1 temporada"
+        else if ns > 1 then
+            res.runtimeStr = ns.ToStr().Trim() + " temporadas"
+        end if
+    end if
+
+    gList = []
+    if type(d.genres) = "roArray" then
+        for each g in d.genres
+            if type(g) = "roAssociativeArray" and gList.Count() < 3 then
+                gn = stripNonLatin1(getStrField(g, ["name"]))
+                if gn <> "" then gList.Push(gn)
+            end if
+        end for
+    end if
+    gStr = ""
+    for i = 0 to gList.Count() - 1
+        if i > 0 then gStr = gStr + " · "
+        gStr = gStr + gList[i]
+    end for
+    res.genresStr = gStr
+
+    if type(d.credits) = "roAssociativeArray" then
+        if type(d.credits.cast) = "roArray" then
+            castArr = []
+            for each act in d.credits.cast
+                if type(act) = "roAssociativeArray" and castArr.Count() < 6 then
+                    an = stripNonLatin1(getStrField(act, ["name"]))
+                    if an <> "" then castArr.Push(an)
+                end if
+            end for
+            cStr = ""
+            for i = 0 to castArr.Count() - 1
+                if i > 0 then cStr = cStr + ", "
+                cStr = cStr + castArr[i]
+            end for
+            res.castStr = cStr
+        end if
+        if type(d.credits.crew) = "roArray" then
+            for each cr in d.credits.crew
+                if type(cr) = "roAssociativeArray" and LCase(getStrField(cr, ["job"])) = "director" then
+                    res.directorStr = stripNonLatin1(getStrField(cr, ["name"]))
+                    exit for
+                end if
+            end for
+        end if
+    end if
+    if res.directorStr = "" and type(d.created_by) = "roArray" and d.created_by.Count() > 0 then
+        res.directorStr = stripNonLatin1(getStrField(d.created_by[0], ["name"]))
+    end if
+
+    simRaw = invalid
+    if type(d.recommendations) = "roAssociativeArray" and type(d.recommendations.results) = "roArray" and d.recommendations.results.Count() > 0 then
+        simRaw = d.recommendations.results
+    else if type(d.similar) = "roAssociativeArray" and type(d.similar.results) = "roArray" then
+        simRaw = d.similar.results
+    end if
+    if simRaw <> invalid then
+        limS = 12
+        if simRaw.Count() < limS then limS = simRaw.Count()
+        for i = 0 to limS - 1
+            si = normalizeTmdbItem(simRaw[i], mType, "Similar", acctBase)
+            if si <> invalid then res.similar.Push(si)
+        end for
+    end if
+
+    return res
+end function
+
+function doLoadPlayerExtras(mediaType as String, mediaId as String, tmdbId as String) as Object
+    out = {
+        ok: true,
+        imdbId: "",
+        introStart: -1,
+        introEnd: -1,
+        outroStart: -1,
+        subtitles: []
+    }
+    if mediaType = "tv" then return out
+
+    imdbId = ""
+    sNum = 0
+    eNum = 0
+    tid = tmdbId
+
+    if mediaId <> invalid and mediaId <> "" then
+        parts = mediaId.Split(":")
+        if Left(mediaId, 2) = "tt" then
+            imdbId = parts[0]
+            if parts.Count() >= 3 then
+                sNum = Int(Val(parts[1]))
+                eNum = Int(Val(parts[2]))
+            end if
+        else if Left(mediaId, 5) = "tmdb:" then
+            if parts.Count() >= 2 and tid = "" then tid = parts[1]
+            if parts.Count() >= 4 then
+                sNum = Int(Val(parts[2]))
+                eNum = Int(Val(parts[3]))
+            end if
+        end if
+    end if
+
+    if imdbId = "" and tid <> "" then
+        tmdbKind = "movie"
+        if mediaType = "series" then tmdbKind = "tv"
+        extResp = tmdbGet("/" + tmdbKind + "/" + tid + "/external_ids")
+        if extResp.code >= 200 and extResp.code < 300 and extResp.body <> "" then
+            extData = ParseJson(extResp.body)
+            imdbId = getStrField(extData, ["imdb_id"])
+        end if
+    end if
+    out.imdbId = imdbId
+
+    if imdbId <> "" then
+        introUrl = ""
+        if mediaType = "series" and sNum > 0 and eNum > 0 then
+            introUrl = "https://api.introdb.app/segments?imdb_id=" + imdbId + "&season=" + sNum.ToStr().Trim() + "&episode=" + eNum.ToStr().Trim()
+        else if mediaType = "movie" then
+            introUrl = "https://api.introdb.app/segments?imdb_id=" + imdbId + "&is_movie=true"
+        end if
+
+        if introUrl <> "" then
+            iResp = httpGetSigned(introUrl, "", 6000)
+            if iResp.code >= 200 and iResp.code < 300 and iResp.body <> "" then
+                iData = ParseJson(iResp.body)
+                parseIntroSegments(iData, out)
+            end if
+        end if
+
+        if out.introEnd <= 0 then
+            tUrl = "https://api.theintrodb.org/v4/media?imdb_id=" + imdbId
+            if mediaType = "series" and sNum > 0 and eNum > 0 then
+                tUrl = tUrl + "&season=" + sNum.ToStr().Trim() + "&episode=" + eNum.ToStr().Trim()
+            end if
+            tResp = httpGetSigned(tUrl, "", 6000)
+            if tResp.code >= 200 and tResp.code < 300 and tResp.body <> "" then
+                tData = ParseJson(tResp.body)
+                parseIntroSegments(tData, out)
+            end if
+        end if
+    end if
+
+    if imdbId <> "" then
+        subId = imdbId
+        subType = "movie"
+        if mediaType = "series" and sNum > 0 and eNum > 0 then
+            subType = "series"
+            subId = imdbId + ":" + sNum.ToStr().Trim() + ":" + eNum.ToStr().Trim()
+        end if
+        subUrl = "https://opensubtitles-v3.strem.io/subtitles/" + subType + "/" + urlEscapeStr(subId) + ".json"
+        sResp = httpGetSigned(subUrl, "", 8000)
+        if sResp.code >= 200 and sResp.code < 300 and sResp.body <> "" then
+            sData = ParseJson(sResp.body)
+            if type(sData) = "roAssociativeArray" and type(sData.subtitles) = "roArray" then
+                ptSubs = []
+                enSubs = []
+                esSubs = []
+                for each sb in sData.subtitles
+                    if type(sb) = "roAssociativeArray" then
+                        su = getStrField(sb, ["url"])
+                        sl = LCase(getStrField(sb, ["lang", "language"]))
+                        if su <> "" and Left(LCase(su), 4) = "http" then
+                            if sl = "por" or sl = "pob" or sl = "pt" or sl = "pt-br" or sl = "pt-pt" then
+                                if ptSubs.Count() < 4 then
+                                    ptSubs.Push({ Language: "por", Description: "Português #" + (ptSubs.Count() + 1).ToStr().Trim(), TrackName: su })
+                                end if
+                            else if sl = "eng" or sl = "en" then
+                                if enSubs.Count() < 2 then
+                                    enSubs.Push({ Language: "eng", Description: "Inglês #" + (enSubs.Count() + 1).ToStr().Trim(), TrackName: su })
+                                end if
+                            else if sl = "spa" or sl = "es" then
+                                if esSubs.Count() < 1 then
+                                    esSubs.Push({ Language: "spa", Description: "Espanhol #1", TrackName: su })
+                                end if
+                            end if
+                        end if
+                    end if
+                end for
+                for each tr in ptSubs : out.subtitles.Push(tr) : end for
+                for each tr in enSubs : out.subtitles.Push(tr) : end for
+                for each tr in esSubs : out.subtitles.Push(tr) : end for
+            end if
+        end if
+    end if
+
+    return out
+end function
+
+sub parseIntroSegments(data as Dynamic, out as Object)
+    if data = invalid then return
+    segs = invalid
+    if type(data) = "roArray" then
+        segs = data
+    else if type(data) = "roAssociativeArray" then
+        if type(data.segments) = "roArray" then
+            segs = data.segments
+        else if type(data.intro) = "roAssociativeArray" then
+            s0 = extractSecVal(data.intro, ["start_sec", "start", "start_ms"])
+            e0 = extractSecVal(data.intro, ["end_sec", "end", "end_ms"])
+            if e0 > s0 and e0 > 5 then
+                out.introStart = s0
+                out.introEnd = e0
+            end if
+        end if
+        if type(data.outro) = "roAssociativeArray" then
+            os0 = extractSecVal(data.outro, ["start_sec", "start", "start_ms"])
+            if os0 > 60 then out.outroStart = os0
+        end if
+    end if
+
+    if type(segs) = "roArray" then
+        for each sg in segs
+            if type(sg) = "roAssociativeArray" then
+                kind = LCase(getStrField(sg, ["type", "kind", "label"]))
+                startSecVal = extractSecVal(sg, ["start_sec", "start", "startTime", "start_ms"])
+                endSecVal = extractSecVal(sg, ["end_sec", "end", "endTime", "end_ms"])
+                if kind = "intro" or kind = "op" or kind = "opening" then
+                    if endSecVal > startSecVal and endSecVal > 5 and out.introEnd <= 0 then
+                        out.introStart = startSecVal
+                        out.introEnd = endSecVal
+                    end if
+                else if kind = "outro" or kind = "ed" or kind = "credits" then
+                    if startSecVal > 60 and out.outroStart <= 0 then
+                        out.outroStart = startSecVal
+                    end if
+                end if
+            end if
+        end for
+    end if
+end sub
+
+function extractSecVal(obj as Object, keys as Object) as Integer
+    for each k in keys
+        if obj.DoesExist(k) and obj[k] <> invalid then
+            v = Val(obj[k].ToStr())
+            if Instr(1, k, "_ms") > 0 and v > 1000 then
+                v = v / 1000.0
+            end if
+            return Int(v)
+        end if
+    end for
+    return -1
 end function
