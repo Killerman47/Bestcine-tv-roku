@@ -1,7 +1,7 @@
 {
-  "app_version": "v1.1.27",
+  "app_version": "v1.1.28",
   "base_url": "https://bestcine.dpdns.org",
-  "client_version": "1.1.18",
+  "client_version": "1.1.19",
   "hmac_key": "5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164",
   "tmdb_key": "01926d2187b6a5d861eefc750e9df3e3",
   "m3u_url": "",
@@ -86,5 +86,34 @@
       "name": "Sci-Fi"
     }
   ],
-  "extra_tv_addons": []
+  "extra_tv_addons": [],
+  "changelog": [
+    {
+      "version": "v1.1.28",
+      "title": "Jogos de Hoje, Guia TV Organizado & Novidades",
+      "items": [
+        "Nova aba Jogos de Hoje com Futebol, NBA, UFC / MMA, Fórmula 1 (sessões em português), Tênis e NFL no horário de Brasília.",
+        "Ordenação inteligente (Ao Vivo primeiro, próximos jogos no topo e encerrados no fim) com canais reais via FutebolnaTV e ESPN.",
+        "Guia TV priorizando categorias Canais | do BestCine, removendo abas genéricas e mantendo fontes extras no final da régua.",
+        "Diagnóstico técnico claro em falhas de TV e Jogos (DNS, SSL, timeout ou HTTP) protegendo seu token pessoal.",
+        "Buscas Recentes na aba Busca (incluindo jogos e times), novo modal de Novidades em cards e assinatura BestCine-TV/1.1.19."
+      ]
+    },
+    {
+      "version": "v1.1.27",
+      "title": "Ficha Técnica, Continuar Assistindo & Player Pro",
+      "items": [
+        "Ficha técnica completa para filmes e séries com nota IMDb/TMDB, elenco, direção e títulos similares.",
+        "Fileira Continuar Assistindo no topo da aba Início com retomada exata e selos 4K/HDR/Dolby Vision/Atmos.",
+        "Pular Abertura e Próximo Episódio automáticos (IntroDB/TheIntroDB), legendas OpenSubtitles (*) e add-ons extras de TV."
+      ]
+    },
+    {
+      "version": "v1.1.26",
+      "title": "Fontes Embutidas & Alerta de Versão",
+      "items": [
+        "Fontes TrueType embutidas no pacote para compatibilidade total com Roku OS 15.3+ e carregamento mais leve."
+      ]
+    }
+  ]
 }

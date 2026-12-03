@@ -1,9 +1,9 @@
 ' ============================================================================
-' BestCine TV v1.1.27 - Registry, Remote Config, Watch Progress, Add-ons & HMAC
+' BestCine TV v1.1.28 - Registry, Remote Config, Watch Progress, Add-ons & HMAC
 ' ============================================================================
 
 function BestCine_GetAppVersion() as String
-    return "v1.1.27"
+    return "v1.1.28"
 end function
 
 function BestCine_GetRemoteConfig() as Object
@@ -68,13 +68,13 @@ sub BestCine_SaveBaseUrl(url as String)
     sec.Flush()
 end sub
 
-' Updated to official APK v1.1.18 client_version
+' Updated to official APK v1.1.19 client_version
 function BestCine_GetClientVersion() as String
     cfg = BestCine_GetRemoteConfig()
     if cfg.client_version <> invalid and type(cfg.client_version) = "roString" and cfg.client_version.Trim() <> "" then
         return cfg.client_version.Trim()
     end if
-    return "1.1.18"
+    return "1.1.19"
 end function
 
 function BestCine_GetHmacKey() as String
@@ -397,3 +397,155 @@ sub BestCine_ToggleExtraTvAddon(name as String, url as String)
     end if
     BestCine_SaveExtraTvAddons(out)
 end sub
+
+
+' ============================================================================
+' RECENT SEARCHES (BUSCAS RECENTES)
+' ============================================================================
+function BestCine_LoadRecentSearches() as Object
+    sec = CreateObject("roRegistrySection", "BestCineLibrary")
+    if not sec.Exists("recent_searches") then return []
+    raw = sec.Read("recent_searches")
+    parsed = ParseJson(raw)
+    if type(parsed) = "roArray" then return parsed
+    return []
+end function
+
+sub BestCine_AddRecentSearch(termStr as String)
+    clean = termStr.Trim()
+    if Len(clean) < 2 then return
+    list = BestCine_LoadRecentSearches()
+    out = [clean]
+    for each oldTerm in list
+        if type(oldTerm) = "roString" or type(oldTerm) = "String" then
+            if LCase(oldTerm.Trim()) <> LCase(clean) and out.Count() < 8 then
+                out.Push(oldTerm.Trim())
+            end if
+        end if
+    end for
+    sec = CreateObject("roRegistrySection", "BestCineLibrary")
+    sec.Write("recent_searches", FormatJson(out))
+    sec.Flush()
+end sub
+
+sub BestCine_RemoveRecentSearch(termStr as String)
+    clean = LCase(termStr.Trim())
+    list = BestCine_LoadRecentSearches()
+    out = []
+    for each oldTerm in list
+        if (type(oldTerm) = "roString" or type(oldTerm) = "String") and LCase(oldTerm.Trim()) <> clean then
+            out.Push(oldTerm.Trim())
+        end if
+    end for
+    sec = CreateObject("roRegistrySection", "BestCineLibrary")
+    sec.Write("recent_searches", FormatJson(out))
+    sec.Flush()
+end sub
+
+sub BestCine_ClearRecentSearches()
+    sec = CreateObject("roRegistrySection", "BestCineLibrary")
+    sec.Write("recent_searches", "[]")
+    sec.Flush()
+end sub
+
+' ============================================================================
+' SAFE DIAGNOSTICS (TOKEN REDACTION & FRIENDLY NETWORK ERROR CLASSIFICATION)
+' ============================================================================
+function BestCine_MaskTokens(rawTxt as String) as String
+    if rawTxt = invalid or rawTxt = "" then return ""
+    out = rawTxt
+    guard = 0
+    while guard < 6
+        guard = guard + 1
+        bcIdx = Instr(1, out, "bc_")
+        if bcIdx <= 0 then exit while
+        endIdx = bcIdx + 3
+        totalLen = Len(out)
+        while endIdx <= totalLen
+            ch = Mid(out, endIdx, 1)
+            cNum = Asc(ch)
+            isTokChar = (cNum >= 48 and cNum <= 57) or (cNum >= 65 and cNum <= 90) or (cNum >= 97 and cNum <= 122) or ch = "_" or ch = "-"
+            if not isTokChar then exit while
+            endIdx = endIdx + 1
+        end while
+        if endIdx - bcIdx <= 6 then exit while
+        prefixPart = Left(out, bcIdx - 1)
+        suffixPart = Mid(out, endIdx)
+        out = prefixPart + "bc_***" + suffixPart
+    end while
+    return out
+end function
+
+function BestCine_ClassifyHttpError(httpCode as Integer, reasonTxt as String) as String
+    rLow = ""
+    if reasonTxt <> invalid then rLow = LCase(reasonTxt.Trim())
+    if httpCode >= 200 and httpCode < 300 then return ""
+    if httpCode = 401 or httpCode = 403 then
+        return "Sessão expirada ou acesso recusado (HTTP " + httpCode.ToStr().Trim() + ")"
+    else if httpCode = 404 then
+        return "Serviço ou rota não encontrada (HTTP 404)"
+    else if httpCode = 429 then
+        return "Limite de requisições excedido (HTTP 429)"
+    else if httpCode >= 500 then
+        return "Servidor temporariamente indisponível (HTTP " + httpCode.ToStr().Trim() + ")"
+    else if httpCode = -28 or Instr(1, rLow, "timeout") > 0 or Instr(1, rLow, "timed out") > 0 then
+        return "Tempo esgotado (timeout de conexão)"
+    else if httpCode = -6 or Instr(1, rLow, "resolve") > 0 or Instr(1, rLow, "dns") > 0 or Instr(1, rLow, "host") > 0 then
+        return "Erro de DNS ou sem acesso à internet"
+    else if httpCode = -60 or httpCode = -51 or httpCode = -35 or Instr(1, rLow, "ssl") > 0 or Instr(1, rLow, "cert") > 0 or Instr(1, rLow, "tls") > 0 then
+        return "Erro de certificado SSL/TLS"
+    else if httpCode = -7 or Instr(1, rLow, "connect") > 0 then
+        return "Não foi possível conectar ao servidor (erro de rede)"
+    else if httpCode <= 0 then
+        if reasonTxt <> invalid and reasonTxt.Trim() <> "" then
+            return "Erro de rede: " + Left(BestCine_MaskTokens(reasonTxt.Trim()), 70)
+        end if
+        return "Sem resposta do servidor (verifique a conexão Wi-Fi)"
+    end if
+    return "Erro HTTP " + httpCode.ToStr().Trim()
+end function
+
+' ============================================================================
+' CHANGELOG CARDS (REMOTE CONFIG OR BUILT-IN FALLBACK)
+' ============================================================================
+function BestCine_GetChangelogCards(cfg as Dynamic) as Object
+    if type(cfg) = "roAssociativeArray" and type(cfg.changelog) = "roArray" and cfg.changelog.Count() > 0 then
+        validCards = []
+        for each card in cfg.changelog
+            if type(card) = "roAssociativeArray" and card.version <> invalid and type(card.items) = "roArray" then
+                validCards.Push(card)
+            end if
+        end for
+        if validCards.Count() > 0 then return validCards
+    end if
+
+    return [
+        {
+            version: "v1.1.28",
+            title: "Jogos de Hoje, Buscas Recentes & Novidades",
+            items: [
+                "Nova aba Jogos de Hoje com Futebol, NBA, UFC / MMA, Fórmula 1 (sessões em português), Tênis e NFL no horário de Brasília.",
+                "Contagem por modalidade na barra de filtros, placar ao vivo e atalho direto para os canais esportivos do Guia TV.",
+                "Diagnóstico técnico claro em falhas na aba TV e Jogos (DNS, SSL, timeout ou HTTP) protegendo seu token pessoal.",
+                "Buscas recentes salvas na aba Busca (com suporte a busca por esporte/time) e novo modal de Novidades em cards.",
+                "Compatibilidade de assinatura atualizada para cliente BestCine-TV/1.1.19."
+            ]
+        },
+        {
+            version: "v1.1.27",
+            title: "Ficha Técnica, Continuar Assistindo & Player Pro",
+            items: [
+                "Ficha técnica completa para filmes e séries com nota IMDb/TMDB, elenco, direção e títulos similares.",
+                "Fileira Continuar Assistindo no topo da aba Início com retomada exata e selos 4K/HDR/Dolby Vision/Atmos.",
+                "Pular Abertura e Próximo Episódio automáticos (IntroDB/TheIntroDB), legendas OpenSubtitles (*) e add-ons extras de TV."
+            ]
+        },
+        {
+            version: "v1.1.26",
+            title: "Fontes Embutidas & Alerta de Versão",
+            items: [
+                "Fontes TrueType embutidas no pacote para compatibilidade total com Roku OS 15.3+ e carregamento mais leve."
+            ]
+        }
+    ]
+end function

@@ -43,21 +43,43 @@ sub init()
     m.sidebarFocus = m.top.findNode("sidebarFocus")
     m.heroFocus = m.top.findNode("heroFocus")
     m.guiaCatFocus = m.top.findNode("guiaCatFocus")
+    m.sportsCatFocus = m.top.findNode("sportsCatFocus")
     m.moviesCatFocus = m.top.findNode("moviesCatFocus")
     m.seriesCatFocus = m.top.findNode("seriesCatFocus")
     m.searchBoxFocus = m.top.findNode("searchBoxFocus")
+    m.searchRecentFocus = m.top.findNode("searchRecentFocus")
     m.settingsFocus = m.top.findNode("settingsFocus")
+    m.changelogOverlay = m.top.findNode("changelogOverlay")
+    m.changelogFocus = m.top.findNode("changelogFocus")
+    m.clBadgeLbl = m.top.findNode("clBadgeLbl")
+    m.clHeaderTitleLbl = m.top.findNode("clHeaderTitleLbl")
+    m.clHeaderSubLbl = m.top.findNode("clHeaderSubLbl")
+    m.clBtn0 = m.top.findNode("clBtn0")
+    m.clBtn1 = m.top.findNode("clBtn1")
+    m.clBtnBg0 = m.top.findNode("clBtnBg0")
+    m.clBtnBg1 = m.top.findNode("clBtnBg1")
 
     m.sidebarUserLbl = m.top.findNode("sidebarUserLbl")
     m.sidebarPlanLbl = m.top.findNode("sidebarPlanLbl")
 
     m.homeView = m.top.findNode("homeView")
     m.guiaView = m.top.findNode("guiaView")
+    m.sportsView = m.top.findNode("sportsView")
     m.moviesView = m.top.findNode("moviesView")
     m.seriesView = m.top.findNode("seriesView")
     m.searchView = m.top.findNode("searchView")
     m.libraryView = m.top.findNode("libraryView")
     m.settingsView = m.top.findNode("settingsView")
+    m.guiaErrBox = m.top.findNode("guiaErrBox")
+    m.guiaErrDescLbl = m.top.findNode("guiaErrDescLbl")
+    m.sportsHeaderLbl = m.top.findNode("sportsHeaderLbl")
+    m.sportsCountLbl = m.top.findNode("sportsCountLbl")
+    m.sportsGrid = m.top.findNode("sportsGrid")
+    m.sportsEmptyBox = m.top.findNode("sportsEmptyBox")
+    m.sportsEmptyBorder = m.top.findNode("sportsEmptyBorder")
+    m.sportsEmptyTitleLbl = m.top.findNode("sportsEmptyTitleLbl")
+    m.sportsEmptyDescLbl = m.top.findNode("sportsEmptyDescLbl")
+    m.searchRecentBar = m.top.findNode("searchRecentBar")
 
     m.heroBackdrop = m.top.findNode("heroBackdrop")
     m.heroThumb = m.top.findNode("heroThumb")
@@ -99,6 +121,7 @@ sub init()
     m.homeRowList.ObserveField("rowItemFocused", "onHomeItemFocused")
     m.homeRowList.ObserveField("rowItemSelected", "onHomeItemSelected")
     m.guiaGrid.ObserveField("itemSelected", "onGuiaItemSelected")
+    m.sportsGrid.ObserveField("itemSelected", "onSportsItemSelected")
     m.moviesGrid.ObserveField("itemSelected", "onMoviesItemSelected")
     m.seriesGrid.ObserveField("itemSelected", "onSeriesItemSelected")
     m.searchGrid.ObserveField("itemSelected", "onSearchItemSelected")
@@ -111,9 +134,9 @@ sub init()
     m.osdTimer.ObserveField("fire", "onOsdTimer")
     m.catDebounceTimer.ObserveField("fire", "onCatDebounceFire")
 
-    ' Tab indices: 0=Início, 1=Guia TV, 2=Filmes, 3=Séries, 4=Busca, 5=Biblioteca, 6=Ajustes
+    ' Tab indices: 0=Início, 1=Guia TV, 2=Jogos, 3=Filmes, 4=Séries, 5=Busca, 6=Biblioteca, 7=Ajustes
     m.navIndex = 0
-    m.navCount = 7
+    m.navCount = 8
     m.focusZone = "sidebar"
     m.heroBtnIdx = 0
     m.settingsBtnIdx = 0
@@ -187,12 +210,43 @@ sub init()
     m.isVideoPaused = false
     m.returnToDetailOnEpClose = false
 
+    ' v1.1.28: Multi-sport Jogos de Hoje state
+    m.sportsTabs = [
+        { key: "todos", label: "Todos" },
+        { key: "futebol", label: "Futebol" },
+        { key: "nba", label: "NBA" },
+        { key: "ufc", label: "UFC / MMA" },
+        { key: "f1", label: "Fórmula 1" },
+        { key: "tenis", label: "Tênis" },
+        { key: "nfl", label: "Futebol Am." }
+    ]
+    m.sportsCounts = { todos: 0, futebol: 0, nba: 0, ufc: 0, f1: 0, tenis: 0, nfl: 0 }
+    m.allSportsEvents = []
+    m.filteredSportsEvents = []
+    m.sportsCatIdx = 0
+    m.sportsCatWinStart = 0
+    m.sportsLoaded = false
+    m.sportsLoading = false
+    m.sportsErrorMsg = ""
+    m.sportsDateDmy = ""
+    m.pendingSportChannels = []
+    m.tvLoadErrorMsg = ""
+
+    ' v1.1.28: Recent searches & Changelog modal state
+    m.recentSearches = BestCine_LoadRecentSearches()
+    m.recentPillIdx = 0
+    m.changelogBtnIdx = 0
+    m.changelogIsUpdate = false
+    m.changelogTargetVer = ""
+    m.lastRemoteCfg = BestCine_GetRemoteConfig()
+
     secLib = CreateObject("roRegistrySection", "BestCineLibrary")
     if secLib.Exists("m3u_url") then m.m3uUrl = secLib.Read("m3u_url")
 
     applyRemoteConfigObject(BestCine_GetRemoteConfig(), "cache")
     updateSidebarVisuals()
     renderAllPillBars()
+    renderRecentSearchPills()
 
     savedSess = BestCine_LoadSession()
     if savedSess <> invalid then
@@ -209,12 +263,21 @@ end sub
 ' ============================================================================
 sub renderAllPillBars()
     renderPillBar("guia", m.tvCategories, m.tvCatIdx, m.tvCatWinStart, (m.focusZone = "catbar" and m.navIndex = 1))
+    sportLabels = []
+    for each st in m.sportsTabs
+        cnt = 0
+        if m.sportsCounts <> invalid and m.sportsCounts.DoesExist(st.key) then
+            cnt = m.sportsCounts[st.key]
+        end if
+        sportLabels.Push(st.label + " (" + cnt.ToStr().Trim() + ")")
+    end for
+    renderPillBar("sports", sportLabels, m.sportsCatIdx, m.sportsCatWinStart, (m.focusZone = "catbar" and m.navIndex = 2))
     movieNames = []
     for each g in m.movieGenres : movieNames.Push(g.name) : end for
-    renderPillBar("movies", movieNames, m.movieGenreIdx, m.movieWinStart, (m.focusZone = "catbar" and m.navIndex = 2))
+    renderPillBar("movies", movieNames, m.movieGenreIdx, m.movieWinStart, (m.focusZone = "catbar" and m.navIndex = 3))
     seriesNames = []
     for each g in m.seriesGenres : seriesNames.Push(g.name) : end for
-    renderPillBar("series", seriesNames, m.seriesGenreIdx, m.seriesWinStart, (m.focusZone = "catbar" and m.navIndex = 3))
+    renderPillBar("series", seriesNames, m.seriesGenreIdx, m.seriesWinStart, (m.focusZone = "catbar" and m.navIndex = 4))
 end sub
 
 sub renderPillBar(prefix as String, labels as Object, activeIdx as Integer, winStart as Integer, isFocused as Boolean)
@@ -270,12 +333,12 @@ function adjustWindowStart(idx as Integer, winStart as Integer, total as Integer
 end function
 
 sub onCatDebounceFire()
-    if m.pendingCatTab = 2 then
+    if m.pendingCatTab = 3 then
         g = m.movieGenres[m.movieGenreIdx]
         if g.id <> m.movieLoadedGenreId then
             loadTmdbCategory("movie", g.id)
         end if
-    else if m.pendingCatTab = 3 then
+    else if m.pendingCatTab = 4 then
         g = m.seriesGenres[m.seriesGenreIdx]
         if g.id <> m.seriesLoadedGenreId then
             loadTmdbCategory("series", g.id)
@@ -289,6 +352,7 @@ end sub
 sub clearChildFocuses()
     m.homeRowList.SetFocus(false)
     m.guiaGrid.SetFocus(false)
+    m.sportsGrid.SetFocus(false)
     m.moviesGrid.SetFocus(false)
     m.seriesGrid.SetFocus(false)
     m.searchGrid.SetFocus(false)
@@ -306,6 +370,7 @@ sub focusSidebar()
     updateSettingsButtons()
     updateSidebarVisuals()
     renderAllPillBars()
+    renderRecentSearchPills()
     m.sidebarFocus.SetFocus(true)
 end sub
 
@@ -326,8 +391,10 @@ sub focusCatBar(tabIdx as Integer)
     if tabIdx = 1 then
         m.guiaCatFocus.SetFocus(true)
     else if tabIdx = 2 then
-        m.moviesCatFocus.SetFocus(true)
+        m.sportsCatFocus.SetFocus(true)
     else if tabIdx = 3 then
+        m.moviesCatFocus.SetFocus(true)
+    else if tabIdx = 4 then
         m.seriesCatFocus.SetFocus(true)
     end if
 end sub
@@ -337,7 +404,24 @@ sub focusSearchBox()
     m.focusZone = "searchbox"
     updateSidebarVisuals()
     m.searchBoxBg.color = "#1D63FF"
+    renderRecentSearchPills()
     m.searchBoxFocus.SetFocus(true)
+end sub
+
+sub focusSearchRecent()
+    if m.recentSearches.Count() = 0 then
+        focusSearchBox()
+        return
+    end if
+    clearChildFocuses()
+    m.focusZone = "searchrecent"
+    m.searchBoxBg.color = "#111D3E"
+    updateSidebarVisuals()
+    maxPillIdx = getRecentPillTotal() - 1
+    if m.recentPillIdx > maxPillIdx then m.recentPillIdx = maxPillIdx
+    if m.recentPillIdx < 0 then m.recentPillIdx = 0
+    renderRecentSearchPills()
+    m.searchRecentFocus.SetFocus(true)
 end sub
 
 sub focusSettings()
@@ -358,6 +442,7 @@ function tryFocusGrid(gridNode as Object) as Boolean
     updateSidebarVisuals()
     updateHeroButtons()
     renderAllPillBars()
+    renderRecentSearchPills()
     gridNode.SetFocus(true)
     return true
 end function
@@ -370,14 +455,20 @@ sub restoreCurrentViewFocus()
     else if m.navIndex = 1 then
         if m.focusZone = "catbar" or not tryFocusGrid(m.guiaGrid) then focusCatBar(1)
     else if m.navIndex = 2 then
-        if m.focusZone = "catbar" or not tryFocusGrid(m.moviesGrid) then focusCatBar(2)
+        if m.focusZone = "catbar" or not tryFocusGrid(m.sportsGrid) then focusCatBar(2)
     else if m.navIndex = 3 then
-        if m.focusZone = "catbar" or not tryFocusGrid(m.seriesGrid) then focusCatBar(3)
+        if m.focusZone = "catbar" or not tryFocusGrid(m.moviesGrid) then focusCatBar(3)
     else if m.navIndex = 4 then
-        if m.focusZone = "searchbox" or not tryFocusGrid(m.searchGrid) then focusSearchBox()
+        if m.focusZone = "catbar" or not tryFocusGrid(m.seriesGrid) then focusCatBar(4)
     else if m.navIndex = 5 then
-        if not tryFocusGrid(m.libraryGrid) then focusSidebar()
+        if m.focusZone = "searchrecent" then
+            focusSearchRecent()
+        else if m.focusZone = "searchbox" or not tryFocusGrid(m.searchGrid) then
+            focusSearchBox()
+        end if
     else if m.navIndex = 6 then
+        if not tryFocusGrid(m.libraryGrid) then focusSidebar()
+    else if m.navIndex = 7 then
         focusSettings()
     else
         focusSidebar()
@@ -392,6 +483,8 @@ sub showLoginScreen()
     m.appShell.visible = false
     m.playerGroup.visible = false
     m.episodeOverlay.visible = false
+    m.detailOverlay.visible = false
+    m.changelogOverlay.visible = false
     m.loginScreen.visible = true
     m.loginScreen.SetFocus(true)
 end sub
@@ -409,9 +502,7 @@ sub showAuthenticatedApp(sess as Object)
         stInfo = stInfo + "  ·  Validade: " + sess.vencimento
     end if
     m.accStatusLbl.text = stInfo
-    tokPreview = sess.token
-    if Len(tokPreview) > 12 then tokPreview = Left(tokPreview, 12) + "..."
-    m.accServerLbl.text = "Servidor: " + BestCine_GetBaseUrl() + "/" + tokPreview
+    m.accServerLbl.text = "Servidor: " + BestCine_GetBaseUrl() + " (token protegido)"
 
     switchTab(0)
     focusSidebar()
@@ -524,13 +615,18 @@ sub onCatalogLoaded()
     m.allSeries = res.series
     m.allRows = res.rows
     if res.remoteConfig <> invalid then
+        m.lastRemoteCfg = res.remoteConfig
         srcLbl = "local"
         if res.configSource <> invalid then srcLbl = res.configSource
         applyRemoteConfigObject(res.remoteConfig, srcLbl)
         checkAppUpdateAlert(res.remoteConfig)
     end if
     if res.diag <> invalid then
-        m.accDiagLbl.text = "Diagnóstico: " + res.diag
+        m.accDiagLbl.text = "Diagnóstico: " + BestCine_MaskTokens(res.diag)
+    end if
+    m.tvLoadErrorMsg = ""
+    if res.tvError <> invalid and type(res.tvError) = "roString" then
+        m.tvLoadErrorMsg = BestCine_MaskTokens(res.tvError.Trim())
     end if
 
     ' Build TV Categories list (Todos first, then all categories from BestCine)
@@ -570,6 +666,7 @@ sub onCatalogLoaded()
     rebuildHomeRowList()
 
     refreshLibraryGrid()
+    loadSportsToday()
 end sub
 
 sub applyTvCategoryFilter()
@@ -583,10 +680,419 @@ sub applyTvCategoryFilter()
         end for
     end if
     populateGrid(m.guiaGrid, m.filteredChannels)
-    m.guiaCountLbl.text = catName + ": " + m.filteredChannels.Count().ToStr().Trim() + " canais · Esq/Dir troca categoria · Baixo/OK abre canais · Voltar abre menu"
+    if m.allChannels.Count() = 0 and m.tvLoadErrorMsg <> "" then
+        m.guiaErrBox.visible = true
+        m.guiaGrid.visible = false
+        m.guiaErrDescLbl.text = "Motivo técnico: " + m.tvLoadErrorMsg + " (Verifique a rede ou sincronize novamente em Ajustes)."
+        m.guiaCountLbl.text = "Erro ao carregar TV ao Vivo · Pressione Voltar para abrir o menu"
+    else
+        m.guiaErrBox.visible = false
+        m.guiaGrid.visible = true
+        m.guiaCountLbl.text = catName + " (" + m.filteredChannels.Count().ToStr().Trim() + " canais) · Esq/Dir troca categoria · Baixo/OK abre canais · Voltar abre menu"
+    end if
     m.tvCatWinStart = adjustWindowStart(m.tvCatIdx, m.tvCatWinStart, m.tvCategories.Count())
     renderAllPillBars()
 end sub
+
+' ============================================================================
+' JOGOS DE HOJE MULTI-ESPORTE (FUTEBOL, NBA, UFC, FORMULA 1, TENIS, NFL)
+' ============================================================================
+sub loadSportsToday()
+    if m.sportsLoading then return
+    m.sportsLoading = true
+    m.sportsErrorMsg = ""
+    if not m.sportsLoaded then
+        m.sportsEmptyBorder.color = "#1E2E5A"
+        m.sportsEmptyTitleLbl.text = "Carregando Jogos de Hoje..."
+        m.sportsEmptyDescLbl.text = "Consultando Futebol, NBA, UFC / MMA, Fórmula 1, Tênis e NFL no horário de Brasília (UTC-3)."
+        m.sportsEmptyBox.visible = true
+        m.sportsGrid.visible = false
+    end if
+    m.sportsTask = CreateObject("roSGNode", "ApiTask")
+    m.sportsTask.action = "load_sports"
+    m.sportsTask.ObserveField("result", "onSportsLoaded")
+    m.sportsTask.control = "RUN"
+end sub
+
+sub onSportsLoaded()
+    m.sportsLoading = false
+    res = m.sportsTask.result
+    if res = invalid then
+        m.sportsErrorMsg = "Sem resposta ao consultar a agenda esportiva."
+        applySportsCategoryFilter()
+        return
+    end if
+
+    m.sportsLoaded = true
+    if res.todayDmy <> invalid and res.todayDmy <> "" then
+        m.sportsDateDmy = res.todayDmy
+        m.sportsHeaderLbl.text = "Jogos de Hoje · " + m.sportsDateDmy + " (Brasília)"
+    end if
+    if type(res.events) = "roArray" then
+        m.allSportsEvents = res.events
+    else
+        m.allSportsEvents = []
+    end if
+    if type(res.counts) = "roAssociativeArray" then
+        m.sportsCounts = res.counts
+    end if
+    m.sportsErrorMsg = ""
+    if res.errorMsg <> invalid and res.errorMsg <> "" then
+        m.sportsErrorMsg = BestCine_MaskTokens(res.errorMsg)
+    end if
+    applySportsCategoryFilter()
+end sub
+
+sub applySportsCategoryFilter()
+    tabObj = m.sportsTabs[m.sportsCatIdx]
+    sk = tabObj.key
+    m.filteredSportsEvents = []
+    if sk = "todos" then
+        m.filteredSportsEvents = m.allSportsEvents
+    else
+        for each evItem in m.allSportsEvents
+            if evItem.sportKey = sk then
+                m.filteredSportsEvents.Push(evItem)
+            end if
+        end for
+    end if
+
+    populateGrid(m.sportsGrid, m.filteredSportsEvents)
+    m.sportsCatWinStart = adjustWindowStart(m.sportsCatIdx, m.sportsCatWinStart, m.sportsTabs.Count())
+    renderAllPillBars()
+
+    if m.sportsErrorMsg <> "" and m.allSportsEvents.Count() = 0 then
+        m.sportsEmptyBorder.color = "#DC2626"
+        m.sportsEmptyTitleLbl.text = "Erro ao carregar a agenda esportiva"
+        m.sportsEmptyDescLbl.text = m.sportsErrorMsg + " (Pressione OK na aba para tentar novamente)."
+        m.sportsEmptyBox.visible = true
+        m.sportsGrid.visible = false
+        m.sportsCountLbl.text = "Falha de conexão na agenda esportiva · Voltar abre o menu"
+    else if m.filteredSportsEvents.Count() = 0 then
+        m.sportsEmptyBorder.color = "#1E2E5A"
+        if sk = "todos" then
+            m.sportsEmptyTitleLbl.text = "Nenhum evento esportivo encontrado para hoje."
+        else
+            m.sportsEmptyTitleLbl.text = "Nenhum evento de " + tabObj.label + " programado para hoje."
+        end if
+        m.sportsEmptyDescLbl.text = "Filtro automático pelo horário de Brasília (UTC-3). Use Esquerda/Direita acima para ver outras modalidades."
+        m.sportsEmptyBox.visible = true
+        m.sportsGrid.visible = false
+        m.sportsCountLbl.text = tabObj.label + ": 0 eventos hoje · Esq/Dir muda categoria · Voltar abre o menu"
+    else
+        m.sportsEmptyBox.visible = false
+        m.sportsGrid.visible = true
+        m.sportsCountLbl.text = tabObj.label + ": " + m.filteredSportsEvents.Count().ToStr().Trim() + " evento(s) hoje/ao vivo · Baixo navega · OK abre canais esportivos"
+    end if
+end sub
+
+sub onSportsItemSelected()
+    idx = m.sportsGrid.itemSelected
+    if idx < 0 or idx >= m.filteredSportsEvents.Count() then return
+    evItem = m.filteredSportsEvents[idx]
+    openSportEventActions(evItem)
+end sub
+
+sub openSportEventActions(evItem as Object)
+    if evItem = invalid then return
+    bList = []
+    if type(evItem.broadcastChannels) = "roArray" then bList = evItem.broadcastChannels
+    bStr = ""
+    if evItem.broadcastStr <> invalid then bStr = evItem.broadcastStr.Trim()
+
+    matched = findExactChannelsForBroadcasts(bList)
+    m.pendingSportChannels = matched
+
+    btns = []
+    lim = 5
+    if matched.Count() < lim then lim = matched.Count()
+    for i = 0 to lim - 1
+        btns.Push("Assistir: " + matched[i].title)
+    end for
+    btns.Push("Abrir Guia TV (Canais de Esporte)")
+    btns.Push("Fechar")
+
+    dlg = CreateObject("roSGNode", "StandardMessageDialog")
+    dlg.title = evItem.title
+    msg1 = evItem.sportLabel + " · " + evItem.subtitle
+
+    if bStr <> "" then
+        if matched.Count() > 0 then
+            msg2 = "Transmissão: " + bStr + ". Selecione o canal disponível na sua grade abaixo:"
+        else
+            msg2 = "Transmissão: " + bStr + ". Nenhum canal com esse nome foi localizado na sua grade atual do Guia TV."
+        end if
+    else
+        msg2 = "Canal deste evento ainda não divulgado pela fonte (FutebolnaTV / ESPN). Abra o Guia TV para verificar manualmente."
+    end if
+
+    dlg.message = [msg1, "", msg2]
+    dlg.buttons = btns
+    dlg.ObserveField("buttonSelected", "onSportActionBtn")
+    m.activeDialog = dlg
+    m.top.dialog = dlg
+end sub
+
+sub onSportActionBtn()
+    btn = m.activeDialog.buttonSelected
+    m.top.dialog = invalid
+    lim = 5
+    if m.pendingSportChannels.Count() < lim then lim = m.pendingSportChannels.Count()
+
+    if btn >= 0 and btn < lim then
+        ch = m.pendingSportChannels[btn]
+        playMediaItem(ch, false)
+    else if btn = lim then
+        switchTab(1)
+        sportCatIdx = 0
+        ' First prefer official "Canais | ... Esporte" category
+        for i = 0 to m.tvCategories.Count() - 1
+            cLow = LCase(m.tvCategories[i])
+            if (Instr(1, cLow, "canais |") > 0 or Instr(1, cLow, "canais|") > 0) and (Instr(1, cLow, "esport") > 0 or Instr(1, cLow, "sport") > 0 or Instr(1, cLow, "futeb") > 0) then
+                sportCatIdx = i
+                exit for
+            end if
+        end for
+        if sportCatIdx = 0 then
+            for i = 0 to m.tvCategories.Count() - 1
+                cLow = LCase(m.tvCategories[i])
+                if Instr(1, cLow, "esport") > 0 or Instr(1, cLow, "sport") > 0 or Instr(1, cLow, "futeb") > 0 then
+                    sportCatIdx = i
+                    exit for
+                end if
+            end for
+        end if
+        m.tvCatIdx = sportCatIdx
+        applyTvCategoryFilter()
+        if not tryFocusGrid(m.guiaGrid) then focusCatBar(1)
+    else
+        restoreCurrentViewFocus()
+    end if
+end sub
+
+function normalizeChMatchText(rawTxt as String) as String
+    if rawTxt = invalid or rawTxt = "" then return ""
+    s = LCase(rawTxt.Trim())
+    ' Remove parenthetical notes like (SP/PR), (YouTube), (PPV), (HD)
+    pOpen = Instr(1, s, "(")
+    if pOpen > 1 then
+        s = Left(s, pOpen - 1).Trim()
+    end if
+    s = s.Replace("á", "a").Replace("à", "a").Replace("â", "a").Replace("ã", "a")
+    s = s.Replace("é", "e").Replace("ê", "e").Replace("í", "i")
+    s = s.Replace("ó", "o").Replace("ô", "o").Replace("õ", "o")
+    s = s.Replace("ú", "u").Replace("ç", "c")
+    s = s.Replace("[br]", " ").Replace("[4k]", " ").Replace("[fhd]", " ").Replace("[hd]", " ")
+    s = s.Replace("uhd", " ").Replace("fhd", " ").Replace("4k", " ").Replace("h265", " ").Replace("hevc", " ").Replace("60fps", " ")
+    s = s.Replace("|", " ").Replace("-", " ").Replace("_", " ").Replace("+", " plus ")
+    ' Collapse spaces
+    out = ""
+    prevSp = false
+    n = Len(s)
+    for i = 1 to n
+        c = Mid(s, i, 1)
+        if c = " " then
+            if not prevSp then
+                out = out + " "
+                prevSp = true
+            end if
+        else
+            out = out + c
+            prevSp = false
+        end if
+    end for
+    return out.Trim()
+end function
+
+function channelMatchesBroadcaster(chTitleNorm as String, broadNorm as String, allowFamilyFallback as Boolean) as Boolean
+    if chTitleNorm = "" or broadNorm = "" then return false
+    ct = " " + chTitleNorm + " "
+    bn = " " + broadNorm + " "
+
+    ' 1. SporTV (numbered vs main)
+    if Instr(1, bn, " sportv ") > 0 or Instr(1, bn, " sportv") > 0 then
+        if Instr(1, bn, "sportv 4") > 0 or Instr(1, bn, "sportv4") > 0 then
+            if Instr(1, ct, "sportv 4") > 0 or Instr(1, ct, "sportv4") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "sportv") > 0
+        else if Instr(1, bn, "sportv 3") > 0 or Instr(1, bn, "sportv3") > 0 then
+            if Instr(1, ct, "sportv 3") > 0 or Instr(1, ct, "sportv3") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "sportv") > 0
+        else if Instr(1, bn, "sportv 2") > 0 or Instr(1, bn, "sportv2") > 0 then
+            if Instr(1, ct, "sportv 2") > 0 or Instr(1, ct, "sportv2") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "sportv") > 0
+        else
+            if Instr(1, ct, "sportv") > 0 and Instr(1, ct, "sportv 2") = 0 and Instr(1, ct, "sportv2") = 0 and Instr(1, ct, "sportv 3") = 0 and Instr(1, ct, "sportv3") = 0 and Instr(1, ct, "sportv 4") = 0 and Instr(1, ct, "sportv4") = 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "sportv") > 0
+        end if
+    end if
+
+    ' 2. ESPN (numbered vs main/Brasil)
+    if Instr(1, bn, "espn") > 0 then
+        if Instr(1, bn, "espn 6") > 0 or Instr(1, bn, "espn6") > 0 then
+            if Instr(1, ct, "espn 6") > 0 or Instr(1, ct, "espn6") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        else if Instr(1, bn, "espn 5") > 0 or Instr(1, bn, "espn5") > 0 then
+            if Instr(1, ct, "espn 5") > 0 or Instr(1, ct, "espn5") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        else if Instr(1, bn, "espn 4") > 0 or Instr(1, bn, "espn4") > 0 then
+            if Instr(1, ct, "espn 4") > 0 or Instr(1, ct, "espn4") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        else if Instr(1, bn, "espn 3") > 0 or Instr(1, bn, "espn3") > 0 then
+            if Instr(1, ct, "espn 3") > 0 or Instr(1, ct, "espn3") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        else if Instr(1, bn, "espn 2") > 0 or Instr(1, bn, "espn2") > 0 then
+            if Instr(1, ct, "espn 2") > 0 or Instr(1, ct, "espn2") > 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        else
+            if Instr(1, ct, "espn") > 0 and Instr(1, ct, "espn 2") = 0 and Instr(1, ct, "espn2") = 0 and Instr(1, ct, "espn 3") = 0 and Instr(1, ct, "espn3") = 0 and Instr(1, ct, "espn 4") = 0 and Instr(1, ct, "espn4") = 0 and Instr(1, ct, "espn 5") = 0 and Instr(1, ct, "espn5") = 0 and Instr(1, ct, "espn 6") = 0 and Instr(1, ct, "espn6") = 0 then return true
+            return allowFamilyFallback and Instr(1, ct, "espn") > 0
+        end if
+    end if
+
+    ' 3. Premiere (specific number first, fallback to Premiere Clubes / any Premiere)
+    if Instr(1, bn, "premiere") > 0 then
+        for pNum = 2 to 8
+            pStr = pNum.ToStr().Trim()
+            if Instr(1, bn, "premiere " + pStr) > 0 or Instr(1, bn, "premiere" + pStr) > 0 then
+                if Instr(1, ct, "premiere " + pStr) > 0 or Instr(1, ct, "premiere" + pStr) > 0 then return true
+                return allowFamilyFallback and Instr(1, ct, "premiere") > 0
+            end if
+        end for
+        return (Instr(1, ct, "premiere") > 0)
+    end if
+
+    ' 4. BandSports vs Band
+    if Instr(1, bn, "bandsports") > 0 or Instr(1, bn, "band sports") > 0 then
+        return (Instr(1, ct, "bandsports") > 0 or Instr(1, ct, "band sports") > 0)
+    else if Instr(1, bn, " band ") > 0 then
+        return (Instr(1, ct, " band ") > 0 and Instr(1, ct, "bandsports") = 0 and Instr(1, ct, "band sports") = 0 and Instr(1, ct, "bandnews") = 0 and Instr(1, ct, "band news") = 0)
+    end if
+
+    ' 5. ge TV / Globoplay / Globo
+    if Instr(1, bn, " ge tv ") > 0 or Instr(1, bn, " getv ") > 0 or Instr(1, bn, "globo esporte") > 0 then
+        if Instr(1, ct, " ge tv ") > 0 or Instr(1, ct, " getv ") > 0 or Instr(1, ct, "globoplay") > 0 then return true
+        return allowFamilyFallback and (Instr(1, ct, "globo") > 0 and Instr(1, ct, "globonews") = 0 and Instr(1, ct, "globo news") = 0)
+    else if Instr(1, bn, "globoplay") > 0 then
+        if Instr(1, ct, "globoplay") > 0 then return true
+        return allowFamilyFallback and (Instr(1, ct, "globo") > 0 and Instr(1, ct, "globonews") = 0 and Instr(1, ct, "globo news") = 0)
+    else if Instr(1, bn, "globo") > 0 then
+        return (Instr(1, ct, "globo") > 0 and Instr(1, ct, "globonews") = 0 and Instr(1, ct, "globo news") = 0)
+    end if
+
+    ' 6. Streaming & Pay-TV Sports Channels
+    if Instr(1, bn, "caze") > 0 then
+        return (Instr(1, ct, "caze") > 0)
+    else if Instr(1, bn, "combate") > 0 or Instr(1, bn, "ufc") > 0 or Instr(1, bn, "fight pass") > 0 then
+        return (Instr(1, ct, "combate") > 0 or Instr(1, ct, "ufc") > 0 or Instr(1, ct, "fight pass") > 0)
+    else if Instr(1, bn, "tnt") > 0 then
+        return (Instr(1, ct, " tnt ") > 0 or Instr(1, ct, "tnt sports") > 0)
+    else if Instr(1, bn, "space") > 0 then
+        return (Instr(1, ct, " space ") > 0)
+    else if Instr(1, bn, "record") > 0 then
+        return (Instr(1, ct, "record") > 0 and Instr(1, ct, "record news") = 0 and Instr(1, ct, "recordnews") = 0)
+    else if Instr(1, bn, " sbt ") > 0 then
+        return (Instr(1, ct, " sbt ") > 0)
+    else if Instr(1, bn, "redetv") > 0 or Instr(1, bn, "rede tv") > 0 then
+        return (Instr(1, ct, "redetv") > 0 or Instr(1, ct, "rede tv") > 0)
+    else if Instr(1, bn, "prime") > 0 or Instr(1, bn, "amazon") > 0 then
+        return (Instr(1, ct, "prime") > 0 or Instr(1, ct, "amazon") > 0)
+    else if Instr(1, bn, "disney") > 0 or Instr(1, bn, "star plus") > 0 then
+        return (Instr(1, ct, "disney") > 0 or Instr(1, ct, "star plus") > 0)
+    else if Instr(1, bn, " max ") > 0 or Instr(1, bn, "hbo max") > 0 then
+        return (Instr(1, ct, " max ") > 0 or Instr(1, ct, "hbo max") > 0)
+    else if Instr(1, bn, "paramount") > 0 then
+        return (Instr(1, ct, "paramount") > 0)
+    else if Instr(1, bn, "nosso futebol") > 0 then
+        return (Instr(1, ct, "nosso futebol") > 0)
+    else if Instr(1, bn, "goat") > 0 then
+        return (Instr(1, ct, "goat") > 0)
+    else if Instr(1, bn, "xsports") > 0 or Instr(1, bn, "x sports") > 0 then
+        return (Instr(1, ct, "xsports") > 0 or Instr(1, ct, "x sports") > 0)
+    else if Instr(1, bn, "dazn") > 0 then
+        return (Instr(1, ct, "dazn") > 0)
+    else if Instr(1, bn, "fox sports") > 0 then
+        return (Instr(1, ct, "fox sports") > 0)
+    else if Instr(1, bn, "nba") > 0 then
+        return (Instr(1, ct, "nba") > 0)
+    else if Instr(1, bn, "nfl") > 0 then
+        return (Instr(1, ct, "nfl") > 0)
+    else if Instr(1, bn, "furacao") > 0 then
+        return (Instr(1, ct, "furacao") > 0)
+    end if
+
+    if Len(broadNorm) >= 4 then
+        return (Instr(1, ct, broadNorm) > 0)
+    end if
+    return false
+end function
+
+function findExactChannelsForBroadcasts(broadcastList as Object) as Object
+    out = []
+    if type(broadcastList) <> "roArray" or broadcastList.Count() = 0 then return out
+
+    ' Build ordered pool: official BestCine "Canais |" channels FIRST, then remaining channels
+    orderedPool = []
+    for each ch1 in m.allChannels
+        cLow = LCase(ch1.category)
+        if Instr(1, cLow, "canais |") > 0 or Instr(1, cLow, "canais|") > 0 then
+            orderedPool.Push(ch1)
+        end if
+    end for
+    for each ch2 in m.allChannels
+        cLow2 = LCase(ch2.category)
+        if Instr(1, cLow2, "canais |") = 0 and Instr(1, cLow2, "canais|") = 0 then
+            orderedPool.Push(ch2)
+        end if
+    end for
+
+    ' Pass 1: Strict exact broadcaster matching (e.g. SporTV 2 -> SporTV 2, Premiere -> Premiere)
+    for each rawB in broadcastList
+        bNorm = normalizeChMatchText(rawB)
+        if bNorm <> "" then
+            perBroad = 0
+            for each ch in orderedPool
+                if out.Count() >= 5 or perBroad >= 2 then exit for
+                chNorm = normalizeChMatchText(ch.title)
+                if channelMatchesBroadcaster(chNorm, bNorm, false) then
+                    dupCh = false
+                    for each ex in out
+                        if ex.id = ch.id then dupCh = true
+                    end for
+                    if not dupCh then
+                        out.Push(ch)
+                        perBroad = perBroad + 1
+                    end if
+                end if
+            end for
+        end if
+    end for
+
+    ' Pass 2: Family fallback ONLY if a broadcaster had zero exact matches (e.g. Premiere 3 -> Premiere Clubes)
+    if out.Count() < 3 then
+        for each rawB2 in broadcastList
+            bNorm2 = normalizeChMatchText(rawB2)
+            if bNorm2 <> "" then
+                perBroad2 = 0
+                for each chF in orderedPool
+                    if out.Count() >= 5 or perBroad2 >= 2 then exit for
+                    chNormF = normalizeChMatchText(chF.title)
+                    if channelMatchesBroadcaster(chNormF, bNorm2, true) then
+                        dupCh2 = false
+                        for each ex2 in out
+                            if ex2.id = chF.id then dupCh2 = true
+                        end for
+                        if not dupCh2 then
+                            out.Push(chF)
+                            perBroad2 = perBroad2 + 1
+                        end if
+                    end if
+                end for
+            end if
+        end for
+    end if
+
+    return out
+end function
 
 sub loadTmdbCategory(mType as String, genreId as String)
     if mType = "movie" then
@@ -623,19 +1129,30 @@ end sub
 sub fillContentNode(node as Object, it as Object)
     node.id = it.id
     node.title = it.title
-    node.shortDescriptionLine1 = it.subtitle
-    node.description = it.description
-    node.hdPosterUrl = it.poster
-    node.sdPosterUrl = it.poster
-    node.url = it.streamUrl
-    node.streamFormat = it.streamFormat
-    node.live = it.isLive
+    if it.subtitle <> invalid then node.shortDescriptionLine1 = it.subtitle
+    if it.description <> invalid then node.description = it.description
+    if it.poster <> invalid then
+        node.hdPosterUrl = it.poster
+        node.sdPosterUrl = it.poster
+    end if
+    if it.streamUrl <> invalid then node.url = it.streamUrl
+    if it.streamFormat <> invalid then node.streamFormat = it.streamFormat
+    node.live = (it.isLive = true)
+    bDrop = ""
+    if it.backdrop <> invalid then bDrop = it.backdrop
+    cGrp = ""
+    if it.category <> invalid then cGrp = it.category
+    mTyp = ""
+    if it.mediaType <> invalid then mTyp = it.mediaType
+    tId = ""
+    if it.tmdbId <> invalid then tId = it.tmdbId
+    nRes = (it.needsResolve = true)
     node.AddFields({
-        backdrop: it.backdrop,
-        category: it.category,
-        mediaType: it.mediaType,
-        tmdbId: it.tmdbId,
-        needsResolve: it.needsResolve
+        backdrop: bDrop,
+        category: cGrp,
+        mediaType: mTyp,
+        tmdbId: tId,
+        needsResolve: nRes
     })
 end sub
 
@@ -814,6 +1331,10 @@ end sub
 ' ============================================================================
 sub openOrPlayItem(it as Object)
     if it = invalid then return
+    if it.mediaType = "sport" then
+        openSportEventActions(it)
+        return
+    end if
     if it.isLive = true or it.mediaType = "tv" then
         m.currentEpisodeIdx = -1
         m.nextEpisodeItem = invalid
@@ -1407,12 +1928,17 @@ sub switchTab(idx as Integer)
     m.navIndex = idx
     m.homeView.visible = (idx = 0)
     m.guiaView.visible = (idx = 1)
-    m.moviesView.visible = (idx = 2)
-    m.seriesView.visible = (idx = 3)
-    m.searchView.visible = (idx = 4)
-    m.libraryView.visible = (idx = 5)
-    m.settingsView.visible = (idx = 6)
-    if idx = 5 then refreshLibraryGrid()
+    m.sportsView.visible = (idx = 2)
+    m.moviesView.visible = (idx = 3)
+    m.seriesView.visible = (idx = 4)
+    m.searchView.visible = (idx = 5)
+    m.libraryView.visible = (idx = 6)
+    m.settingsView.visible = (idx = 7)
+    if idx = 2 and (not m.sportsLoaded or m.sportsErrorMsg <> "") then
+        loadSportsToday()
+    end if
+    if idx = 5 then renderRecentSearchPills()
+    if idx = 6 then refreshLibraryGrid()
     updateSidebarVisuals()
     renderAllPillBars()
 end sub
@@ -1523,28 +2049,79 @@ sub checkAppUpdateAlert(cfg as Object)
     if remVer = "" or LCase(remVer) = LCase(curVer) then return
     sec = CreateObject("roRegistrySection", "BestCineRemote")
     if sec.Exists("dismissed_version") and sec.Read("dismissed_version") = remVer then return
-    if m.top.dialog <> invalid then return
+    if m.top.dialog <> invalid or m.playerGroup.visible then return
     m.updateAlertShown = true
-    m.updateAlertVersion = remVer
-    dlg = CreateObject("roSGNode", "StandardMessageDialog")
-    dlg.title = "Nova versão disponível"
-    msgLinha1 = "Está disponível a versão " + remVer + " do BestCine TV (você está usando a " + curVer + ")."
-    msgLinha2 = "Peça a atualização a quem instalou o app para você."
-    dlg.message = [msgLinha1, "", msgLinha2]
-    dlg.buttons = ["Entendi", "Não mostrar para esta versão"]
-    dlg.ObserveField("buttonSelected", "onAppUpdateAlertBtn")
-    m.activeDialog = dlg
-    m.top.dialog = dlg
+    openChangelogOverlay(true, remVer, cfg)
 end sub
 
-sub onAppUpdateAlertBtn()
-    btn = m.activeDialog.buttonSelected
-    m.top.dialog = invalid
-    if btn = 1 then
+sub openChangelogOverlay(isUpdate as Boolean, remVer as String, cfg as Dynamic)
+    clearChildFocuses()
+    m.changelogIsUpdate = isUpdate
+    m.changelogTargetVer = remVer
+    m.changelogBtnIdx = 0
+    curVer = BestCine_GetAppVersion()
+
+    if isUpdate and remVer <> "" then
+        m.clBadgeLbl.text = "ATUALIZAÇÃO DISPONÍVEL"
+        m.clHeaderTitleLbl.text = "Nova versão " + remVer + " disponível (atual: " + curVer + ")"
+        m.clHeaderSubLbl.text = "Baixe o bestcine-roku-tv.zip nas Releases do GitHub e envie via Replace na TV."
+        m.clBtn1.visible = true
+    else
+        m.clBadgeLbl.text = "NOVIDADES · " + curVer
+        m.clHeaderTitleLbl.text = "Atualização e Novidades · BestCine TV"
+        m.clHeaderSubLbl.text = "Notas das versões recentes instaladas nesta Roku TV (Voltar fecha)"
+        m.clBtn1.visible = false
+    end if
+
+    cards = BestCine_GetChangelogCards(cfg)
+    for i = 0 to 2
+        cardGrp = m.top.findNode("clCard" + i.ToStr().Trim())
+        verLbl = m.top.findNode("clVer" + i.ToStr().Trim())
+        titLbl = m.top.findNode("clTitle" + i.ToStr().Trim())
+        bodLbl = m.top.findNode("clBody" + i.ToStr().Trim())
+        if cardGrp <> invalid then
+            if i < cards.Count() then
+                cardGrp.visible = true
+                cObj = cards[i]
+                verLbl.text = cObj.version
+                if cObj.title <> invalid then titLbl.text = cObj.title
+                bodyStr = ""
+                if type(cObj.items) = "roArray" then
+                    for j = 0 to cObj.items.Count() - 1
+                        if j > 0 then bodyStr = bodyStr + Chr(10)
+                        bodyStr = bodyStr + "· " + cObj.items[j]
+                    end for
+                end if
+                bodLbl.text = bodyStr
+            else
+                cardGrp.visible = false
+            end if
+        end if
+    end for
+
+    updateChangelogButtons()
+    m.changelogOverlay.visible = true
+    m.changelogFocus.SetFocus(true)
+end sub
+
+sub updateChangelogButtons()
+    if m.changelogBtnIdx = 0 then
+        m.clBtnBg0.color = "#1D63FF"
+        m.clBtnBg1.color = "#131F42"
+    else
+        m.clBtnBg0.color = "#16357A"
+        m.clBtnBg1.color = "#1D63FF"
+    end if
+end sub
+
+sub closeChangelogOverlay(dismissVer as Boolean)
+    if dismissVer and m.changelogTargetVer <> "" then
         sec = CreateObject("roRegistrySection", "BestCineRemote")
-        sec.Write("dismissed_version", m.updateAlertVersion)
+        sec.Write("dismissed_version", m.changelogTargetVer)
         sec.Flush()
     end if
+    m.changelogOverlay.visible = false
+    restoreCurrentViewFocus()
 end sub
 
 sub openConfigUrlDialog()
@@ -1577,7 +2154,7 @@ sub onConfigUrlDialogBtn()
 end sub
 
 sub updateSettingsButtons()
-    for i = 0 to 5
+    for i = 0 to 6
         bg = m.top.findNode("setBg" + i.ToStr().Trim())
         if bg <> invalid then
             if m.focusZone = "settings" and i = m.settingsBtnIdx then
@@ -1595,7 +2172,7 @@ end sub
 sub openSearchKeyboard()
     dlg = CreateObject("roSGNode", "KeyboardDialog")
     dlg.title = "Buscar no BestCine TV"
-    dlg.message = ["Digite o nome do filme, série ou canal ao vivo:"]
+    dlg.message = ["Digite filme, série, canal ou esporte (ex.: NBA, UFC, Fórmula 1, Flamengo):"]
     dlg.buttons = ["Buscar", "Limpar", "Cancelar"]
     dlg.ObserveField("buttonSelected", "onSearchDialogBtn")
     m.activeDialog = dlg
@@ -1605,32 +2182,116 @@ end sub
 sub onSearchDialogBtn()
     btn = m.activeDialog.buttonSelected
     rawQ = m.activeDialog.text.Trim()
-    q = LCase(rawQ)
     m.top.dialog = invalid
-    if btn = 0 and q <> "" then
-        m.searchQueryLbl.text = "Buscando '" + rawQ + "'..."
-        localMatches = []
-        for each ch in m.allChannels
-            if Instr(1, LCase(ch.title), q) > 0 or Instr(1, LCase(ch.category), q) > 0 then
-                localMatches.Push(ch)
-            end if
-        end for
-        m.pendingLocalSearch = localMatches
-        m.searchTask = CreateObject("roSGNode", "ApiTask")
-        m.searchTask.baseUrl = BestCine_GetBaseUrl()
-        if m.session <> invalid then m.searchTask.token = m.session.token
-        m.searchTask.searchQuery = rawQ
-        m.searchTask.action = "search_tmdb"
-        m.searchTask.ObserveField("result", "onTmdbSearchLoaded")
-        m.searchTask.control = "RUN"
+    if btn = 0 and rawQ <> "" then
+        executeSearchQuery(rawQ)
     else if btn = 1 then
-        m.searchQueryLbl.text = "Pressione OK para digitar o nome do filme, série ou canal..."
+        m.searchQueryLbl.text = "Pressione OK para digitar filme, série, canal ou esporte (NBA, UFC, F1...)"
         m.filteredSearchItems = []
         for each mv in m.allMovies : m.filteredSearchItems.Push(mv) : end for
         for each sr in m.allSeries : m.filteredSearchItems.Push(sr) : end for
         populateGrid(m.searchGrid, m.filteredSearchItems)
     end if
     focusSearchBox()
+end sub
+
+sub executeSearchQuery(rawQ as String)
+    cleanQ = rawQ.Trim()
+    if cleanQ = "" then return
+    q = LCase(cleanQ)
+    BestCine_AddRecentSearch(cleanQ)
+    m.recentSearches = BestCine_LoadRecentSearches()
+    renderRecentSearchPills()
+
+    m.searchQueryLbl.text = "Buscando '" + cleanQ + "'..."
+    localMatches = []
+
+    ' 1. Match today's sports events (by team, league, or sport name: NBA, UFC, F1, Futebol...)
+    for each evSp in m.allSportsEvents
+        hay = LCase(evSp.title + " " + evSp.sportLabel + " " + evSp.league + " " + evSp.subtitle)
+        if Instr(1, hay, q) > 0 then
+            localMatches.Push(evSp)
+        end if
+    end for
+
+    ' 2. Match Live TV channels
+    for each ch in m.allChannels
+        if Instr(1, LCase(ch.title), q) > 0 or Instr(1, LCase(ch.category), q) > 0 then
+            localMatches.Push(ch)
+        end if
+    end for
+
+    m.pendingLocalSearch = localMatches
+    m.searchTask = CreateObject("roSGNode", "ApiTask")
+    m.searchTask.baseUrl = BestCine_GetBaseUrl()
+    if m.session <> invalid then m.searchTask.token = m.session.token
+    m.searchTask.searchQuery = cleanQ
+    m.searchTask.action = "search_tmdb"
+    m.searchTask.ObserveField("result", "onTmdbSearchLoaded")
+    m.searchTask.control = "RUN"
+end sub
+
+function getRecentPillTotal() as Integer
+    cnt = m.recentSearches.Count()
+    if cnt = 0 then return 0
+    if cnt > 5 then cnt = 5
+    return cnt + 1 ' +1 for Limpar pill
+end function
+
+sub renderRecentSearchPills()
+    if m.searchRecentBar = invalid then return
+    cnt = m.recentSearches.Count()
+    if cnt = 0 then
+        m.searchRecentBar.visible = false
+        return
+    end if
+    m.searchRecentBar.visible = true
+    showTerms = cnt
+    if showTerms > 5 then showTerms = 5
+    isRecFocus = (m.focusZone = "searchrecent" and m.navIndex = 5)
+
+    for i = 0 to 4
+        grp = m.top.findNode("recPill" + i.ToStr().Trim())
+        brd = m.top.findNode("recPillBrd" + i.ToStr().Trim())
+        bg = m.top.findNode("recPillBg" + i.ToStr().Trim())
+        txt = m.top.findNode("recPillTxt" + i.ToStr().Trim())
+        if grp <> invalid then
+            if i < showTerms then
+                grp.visible = true
+                txt.text = m.recentSearches[i]
+                if isRecFocus and i = m.recentPillIdx then
+                    brd.opacity = 1.0
+                    bg.color = "#1D63FF"
+                    txt.color = "#FFFFFF"
+                else
+                    brd.opacity = 0.0
+                    bg.color = "#111D3E"
+                    txt.color = "#DCE6FA"
+                end if
+            else
+                grp.visible = false
+            end if
+        end if
+    end for
+
+    ' Pill 5 is always "Limpar" positioned cleanly right after the last visible recent pill
+    clrGrp = m.top.findNode("recPill5")
+    clrBrd = m.top.findNode("recPillBrd5")
+    clrBg = m.top.findNode("recPillBg5")
+    clrTxt = m.top.findNode("recPillTxt5")
+    if clrGrp <> invalid then
+        clrGrp.visible = true
+        clrGrp.translation = [118 + showTerms * 228, 0]
+        if isRecFocus and m.recentPillIdx = showTerms then
+            clrBrd.opacity = 1.0
+            clrBg.color = "#DC2626"
+            clrTxt.color = "#FFFFFF"
+        else
+            clrBrd.opacity = 0.0
+            clrBg.color = "#26142A"
+            clrTxt.color = "#FCA5A5"
+        end if
+    end if
 end sub
 
 sub onTmdbSearchLoaded()
@@ -1909,6 +2570,26 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
+    ' 2c. Redesigned Changelog / Update Cards Overlay
+    if m.changelogOverlay.visible then
+        if key = "back" then
+            closeChangelogOverlay(false)
+            return true
+        else if key = "left" then
+            m.changelogBtnIdx = 0
+            updateChangelogButtons()
+            return true
+        else if key = "right" and m.clBtn1.visible then
+            m.changelogBtnIdx = 1
+            updateChangelogButtons()
+            return true
+        else if key = "OK" then
+            closeChangelogOverlay(m.changelogBtnIdx = 1)
+            return true
+        end if
+        return true
+    end if
+
     if m.loginScreen.visible then return false
 
     ' Global shortcut: Options (*) key ALWAYS jumps straight to Sidebar!
@@ -1917,7 +2598,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    ' 3. Sidebar Navigation (Entering Guia TV, Filmes, Séries lands FIRST on the Category Pill Bar!)
+    ' 3. Sidebar Navigation (0=Início, 1=Guia TV, 2=Jogos, 3=Filmes, 4=Séries, 5=Busca, 6=Biblioteca, 7=Ajustes)
     if m.focusZone = "sidebar" then
         if key = "up" then
             if m.navIndex > 0 then switchTab(m.navIndex - 1)
@@ -1929,13 +2610,13 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.navIndex = 0 then
                 m.heroBtnIdx = 0
                 focusHero()
-            else if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 then
+            else if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 or m.navIndex = 4 then
                 focusCatBar(m.navIndex)
-            else if m.navIndex = 4 then
-                focusSearchBox()
             else if m.navIndex = 5 then
-                tryFocusGrid(m.libraryGrid)
+                focusSearchBox()
             else if m.navIndex = 6 then
+                tryFocusGrid(m.libraryGrid)
+            else if m.navIndex = 7 then
                 m.settingsBtnIdx = 0
                 focusSettings()
             end if
@@ -1986,7 +2667,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    ' 5. Interactive Category Pill Bars (Guia TV, Filmes, Séries)
+    ' 5. Interactive Category Pill Bars (1=Guia TV, 2=Jogos, 3=Filmes, 4=Séries)
     if m.focusZone = "catbar" then
         if key = "back" then
             focusSidebar()
@@ -2000,22 +2681,29 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
                     focusSidebar()
                 end if
             else if m.navIndex = 2 then
+                if m.sportsCatIdx > 0 then
+                    m.sportsCatIdx = m.sportsCatIdx - 1
+                    applySportsCategoryFilter()
+                else
+                    focusSidebar()
+                end if
+            else if m.navIndex = 3 then
                 if m.movieGenreIdx > 0 then
                     m.movieGenreIdx = m.movieGenreIdx - 1
                     m.movieWinStart = adjustWindowStart(m.movieGenreIdx, m.movieWinStart, m.movieGenres.Count())
                     renderAllPillBars()
-                    m.pendingCatTab = 2
+                    m.pendingCatTab = 3
                     m.catDebounceTimer.control = "stop"
                     m.catDebounceTimer.control = "start"
                 else
                     focusSidebar()
                 end if
-            else if m.navIndex = 3 then
+            else if m.navIndex = 4 then
                 if m.seriesGenreIdx > 0 then
                     m.seriesGenreIdx = m.seriesGenreIdx - 1
                     m.seriesWinStart = adjustWindowStart(m.seriesGenreIdx, m.seriesWinStart, m.seriesGenres.Count())
                     renderAllPillBars()
-                    m.pendingCatTab = 3
+                    m.pendingCatTab = 4
                     m.catDebounceTimer.control = "stop"
                     m.catDebounceTimer.control = "start"
                 else
@@ -2027,18 +2715,21 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.navIndex = 1 and m.tvCatIdx < m.tvCategories.Count() - 1 then
                 m.tvCatIdx = m.tvCatIdx + 1
                 applyTvCategoryFilter()
-            else if m.navIndex = 2 and m.movieGenreIdx < m.movieGenres.Count() - 1 then
+            else if m.navIndex = 2 and m.sportsCatIdx < m.sportsTabs.Count() - 1 then
+                m.sportsCatIdx = m.sportsCatIdx + 1
+                applySportsCategoryFilter()
+            else if m.navIndex = 3 and m.movieGenreIdx < m.movieGenres.Count() - 1 then
                 m.movieGenreIdx = m.movieGenreIdx + 1
                 m.movieWinStart = adjustWindowStart(m.movieGenreIdx, m.movieWinStart, m.movieGenres.Count())
                 renderAllPillBars()
-                m.pendingCatTab = 2
+                m.pendingCatTab = 3
                 m.catDebounceTimer.control = "stop"
                 m.catDebounceTimer.control = "start"
-            else if m.navIndex = 3 and m.seriesGenreIdx < m.seriesGenres.Count() - 1 then
+            else if m.navIndex = 4 and m.seriesGenreIdx < m.seriesGenres.Count() - 1 then
                 m.seriesGenreIdx = m.seriesGenreIdx + 1
                 m.seriesWinStart = adjustWindowStart(m.seriesGenreIdx, m.seriesWinStart, m.seriesGenres.Count())
                 renderAllPillBars()
-                m.pendingCatTab = 3
+                m.pendingCatTab = 4
                 m.catDebounceTimer.control = "stop"
                 m.catDebounceTimer.control = "start"
             end if
@@ -2049,13 +2740,20 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
                 applyTvCategoryFilter()
                 tryFocusGrid(m.guiaGrid)
             else if m.navIndex = 2 then
+                if m.sportsErrorMsg <> "" or not m.sportsLoaded then
+                    loadSportsToday()
+                else
+                    applySportsCategoryFilter()
+                    tryFocusGrid(m.sportsGrid)
+                end if
+            else if m.navIndex = 3 then
                 g = m.movieGenres[m.movieGenreIdx]
                 if g.id <> m.movieLoadedGenreId then
                     loadTmdbCategory("movie", g.id)
                 else
                     tryFocusGrid(m.moviesGrid)
                 end if
-            else if m.navIndex = 3 then
+            else if m.navIndex = 4 then
                 g = m.seriesGenres[m.seriesGenreIdx]
                 if g.id <> m.seriesLoadedGenreId then
                     loadTmdbCategory("series", g.id)
@@ -2069,10 +2767,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.navIndex = 1 then
                 tryFocusGrid(m.guiaGrid)
             else if m.navIndex = 2 then
+                tryFocusGrid(m.sportsGrid)
+            else if m.navIndex = 3 then
                 g = m.movieGenres[m.movieGenreIdx]
                 if g.id <> m.movieLoadedGenreId then loadTmdbCategory("movie", g.id)
                 tryFocusGrid(m.moviesGrid)
-            else if m.navIndex = 3 then
+            else if m.navIndex = 4 then
                 g = m.seriesGenres[m.seriesGenreIdx]
                 if g.id <> m.seriesLoadedGenreId then loadTmdbCategory("series", g.id)
                 tryFocusGrid(m.seriesGrid)
@@ -2082,13 +2782,18 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    ' 6. Search Box
-    if m.navIndex = 4 and m.focusZone = "searchbox" then
+    ' 6. Search Box & Buscas Recentes (Tab 5)
+    if m.navIndex = 5 and m.focusZone = "searchbox" then
         if key = "left" or key = "back" then
             focusSidebar()
             return true
         else if key = "down" then
-            tryFocusGrid(m.searchGrid)
+            if m.recentSearches.Count() > 0 then
+                m.recentPillIdx = 0
+                focusSearchRecent()
+            else
+                tryFocusGrid(m.searchGrid)
+            end if
             return true
         else if key = "OK" then
             openSearchKeyboard()
@@ -2097,8 +2802,50 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    ' 7. Settings Buttons (0..5)
-    if m.navIndex = 6 and m.focusZone = "settings" then
+    if m.navIndex = 5 and m.focusZone = "searchrecent" then
+        totRec = getRecentPillTotal()
+        showTerms = totRec - 1
+        if key = "back" then
+            focusSidebar()
+            return true
+        else if key = "up" then
+            focusSearchBox()
+            return true
+        else if key = "down" then
+            tryFocusGrid(m.searchGrid)
+            return true
+        else if key = "left" then
+            if m.recentPillIdx > 0 then
+                m.recentPillIdx = m.recentPillIdx - 1
+                renderRecentSearchPills()
+            else
+                focusSidebar()
+            end if
+            return true
+        else if key = "right" then
+            if m.recentPillIdx < totRec - 1 then
+                m.recentPillIdx = m.recentPillIdx + 1
+                renderRecentSearchPills()
+            end if
+            return true
+        else if key = "OK" then
+            if m.recentPillIdx = showTerms then
+                BestCine_ClearRecentSearches()
+                m.recentSearches = []
+                renderRecentSearchPills()
+                focusSearchBox()
+            else if m.recentPillIdx >= 0 and m.recentPillIdx < m.recentSearches.Count() then
+                chosenTerm = m.recentSearches[m.recentPillIdx]
+                executeSearchQuery(chosenTerm)
+                focusSearchBox()
+            end if
+            return true
+        end if
+        return true
+    end if
+
+    ' 7. Settings Buttons (Tab 7, buttons 0..6)
+    if m.navIndex = 7 and m.focusZone = "settings" then
         if key = "up" then
             if m.settingsBtnIdx > 0 then
                 m.settingsBtnIdx = m.settingsBtnIdx - 1
@@ -2106,7 +2853,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             end if
             return true
         else if key = "down" then
-            if m.settingsBtnIdx < 5 then
+            if m.settingsBtnIdx < 6 then
                 m.settingsBtnIdx = m.settingsBtnIdx + 1
                 updateSettingsButtons()
             end if
@@ -2118,14 +2865,16 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.settingsBtnIdx = 0 then
                 loadBestCineCatalogs()
             else if m.settingsBtnIdx = 1 then
-                openConfigUrlDialog()
+                openChangelogOverlay(false, "", m.lastRemoteCfg)
             else if m.settingsBtnIdx = 2 then
-                openExtraTvAddonsDialog()
+                openConfigUrlDialog()
             else if m.settingsBtnIdx = 3 then
-                openM3uDialog()
+                openExtraTvAddonsDialog()
             else if m.settingsBtnIdx = 4 then
-                showLoginScreen()
+                openM3uDialog()
             else if m.settingsBtnIdx = 5 then
+                showLoginScreen()
+            else if m.settingsBtnIdx = 6 then
                 BestCine_ClearSession()
                 showLoginScreen()
             end if
@@ -2140,9 +2889,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             focusSidebar()
             return true
         else if key = "back" then
-            ' On Guia TV / Filmes / Séries: 1st Back returns to Category Pill Bar (so you can filter from ANY row), 2nd Back returns to Sidebar!
-            if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 then
+            if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 or m.navIndex = 4 then
                 focusCatBar(m.navIndex)
+            else if m.navIndex = 5 then
+                focusSearchBox()
             else
                 focusSidebar()
             end if
@@ -2151,11 +2901,15 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.navIndex = 0 then
                 focusHero()
                 return true
-            else if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 then
+            else if m.navIndex = 1 or m.navIndex = 2 or m.navIndex = 3 or m.navIndex = 4 then
                 focusCatBar(m.navIndex)
                 return true
-            else if m.navIndex = 4 then
-                focusSearchBox()
+            else if m.navIndex = 5 then
+                if m.recentSearches.Count() > 0 then
+                    focusSearchRecent()
+                else
+                    focusSearchBox()
+                end if
                 return true
             end if
         end if

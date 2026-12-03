@@ -48,61 +48,69 @@
                     </Label>
                 </Group>
 
-                <!-- 7 Menu Items -->
-                <Group id="navGroup" translation="[20, 184]">
+                <!-- 8 Menu Items (Início, Guia TV, Jogos, Filmes, Séries, Busca, Biblioteca, Ajustes) -->
+                <Group id="navGroup" translation="[20, 180]">
                     <Group id="nav0" translation="[0, 0]">
-                        <Rectangle id="navBg0" width="220" height="54" color="#1D63FF" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_inicio.png" />
-                        <Label id="navTxt0" translation="[60, 14]" width="148" height="26" text="Início" color="#FFFFFF">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                        <Rectangle id="navBg0" width="220" height="50" color="#1D63FF" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_inicio.png" />
+                        <Label id="navTxt0" translation="[58, 12]" width="150" height="26" text="Início" color="#FFFFFF">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav1" translation="[0, 64]">
-                        <Rectangle id="navBg1" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_guia.png" />
-                        <Label id="navTxt1" translation="[60, 14]" width="148" height="26" text="Guia TV" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav1" translation="[0, 58]">
+                        <Rectangle id="navBg1" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_guia.png" />
+                        <Label id="navTxt1" translation="[58, 12]" width="150" height="26" text="Guia TV" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav2" translation="[0, 128]">
-                        <Rectangle id="navBg2" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_filmes.png" />
-                        <Label id="navTxt2" translation="[60, 14]" width="148" height="26" text="Filmes" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav2" translation="[0, 116]">
+                        <Rectangle id="navBg2" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_jogos.png" />
+                        <Label id="navTxt2" translation="[58, 12]" width="150" height="26" text="Jogos" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav3" translation="[0, 192]">
-                        <Rectangle id="navBg3" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_series.png" />
-                        <Label id="navTxt3" translation="[60, 14]" width="148" height="26" text="Séries" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav3" translation="[0, 174]">
+                        <Rectangle id="navBg3" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_filmes.png" />
+                        <Label id="navTxt3" translation="[58, 12]" width="150" height="26" text="Filmes" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav4" translation="[0, 256]">
-                        <Rectangle id="navBg4" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_busca.png" />
-                        <Label id="navTxt4" translation="[60, 14]" width="148" height="26" text="Busca" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav4" translation="[0, 232]">
+                        <Rectangle id="navBg4" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_series.png" />
+                        <Label id="navTxt4" translation="[58, 12]" width="150" height="26" text="Séries" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav5" translation="[0, 320]">
-                        <Rectangle id="navBg5" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_biblioteca.png" />
-                        <Label id="navTxt5" translation="[60, 14]" width="148" height="26" text="Biblioteca" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav5" translation="[0, 290]">
+                        <Rectangle id="navBg5" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_busca.png" />
+                        <Label id="navTxt5" translation="[58, 12]" width="150" height="26" text="Busca" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
 
-                    <Group id="nav6" translation="[0, 384]">
-                        <Rectangle id="navBg6" width="220" height="54" color="#0B132B" />
-                        <Poster translation="[18, 12]" width="28" height="28" uri="pkg:/images/ico_ajustes.png" />
-                        <Label id="navTxt6" translation="[60, 14]" width="148" height="26" text="Ajustes" color="#9CB0D9">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="20" />
+                    <Group id="nav6" translation="[0, 348]">
+                        <Rectangle id="navBg6" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_biblioteca.png" />
+                        <Label id="navTxt6" translation="[58, 12]" width="150" height="26" text="Biblioteca" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                        </Label>
+                    </Group>
+
+                    <Group id="nav7" translation="[0, 406]">
+                        <Rectangle id="navBg7" width="220" height="50" color="#0B132B" />
+                        <Poster translation="[18, 11]" width="26" height="26" uri="pkg:/images/ico_ajustes.png" />
+                        <Label id="navTxt7" translation="[58, 12]" width="150" height="26" text="Ajustes" color="#9CB0D9">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
                         </Label>
                     </Group>
                 </Group>
@@ -250,8 +258,104 @@
                     </Label>
                 </Group>
 
+                <!-- Technical TV Error Diagnostic Card (auto-hides when channels load) -->
+                <Group id="guiaErrBox" translation="[0, 170]" visible="false">
+                    <Rectangle width="1500" height="170" color="#DC2626" />
+                    <Rectangle translation="[2, 2]" width="1496" height="166" color="#1B1024" />
+                    <Label id="guiaErrTitleLbl" translation="[34, 24]" width="1430" height="36" text="Falha ao carregar a grade de TV ao Vivo" color="#FCA5A5">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="25" />
+                    </Label>
+                    <Label id="guiaErrDescLbl" translation="[34, 68]" width="1430" height="74" wrap="true" maxLines="2" text="Motivo técnico: aguardando diagnóstico..." color="#F1F5F9">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
+                    </Label>
+                </Group>
+
                 <MarkupGrid
                     id="guiaGrid"
+                    translation="[0, 156]"
+                    itemComponentName="PosterItem"
+                    numColumns="4"
+                    numRows="3"
+                    itemSize="[355, 226]"
+                    itemSpacing="[22, 22]"
+                />
+            </Group>
+
+            <!-- VIEW 2: JOGOS DE HOJE (MULTI-ESPORTE: FUTEBOL, NBA, UFC, FORMULA 1, TENIS, NFL) -->
+            <Group id="sportsView" translation="[310, 40]" visible="false">
+                <Group id="sportsCatFocus" focusable="true" />
+                <Label id="sportsHeaderLbl" width="900" height="44" text="Jogos de Hoje · Multi-Esporte" color="#FFFFFF">
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="36" />
+                </Label>
+                <Label id="sportsCountLbl" translation="[0, 48]" width="1520" height="26" text="Horário de Brasília (UTC-3) · Esq/Dir escolhe esporte · Baixo abre jogos · OK abre canais" color="#8EA3CC" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="18" />
+                </Label>
+
+                <Group id="sportsCatBar" translation="[0, 84]">
+                    <Label id="sportsLeftArrow" translation="[0, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&lt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="26" />
+                    </Label>
+                    <Group id="sportsPill0" translation="[38, 0]">
+                        <Rectangle id="sportsPillBorder0" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg0" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt0" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="Todos (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="sportsPill1" translation="[278, 0]">
+                        <Rectangle id="sportsPillBorder1" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg1" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt1" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="Futebol (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="sportsPill2" translation="[518, 0]">
+                        <Rectangle id="sportsPillBorder2" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg2" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt2" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="NBA (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="sportsPill3" translation="[758, 0]">
+                        <Rectangle id="sportsPillBorder3" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg3" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt3" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="UFC / MMA (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="sportsPill4" translation="[998, 0]">
+                        <Rectangle id="sportsPillBorder4" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg4" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt4" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="Fórmula 1 (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="sportsPill5" translation="[1238, 0]">
+                        <Rectangle id="sportsPillBorder5" width="228" height="50" color="#1D63FF" opacity="0.0" />
+                        <Rectangle id="sportsPillBg5" translation="[2, 2]" width="224" height="46" color="#111D3E" />
+                        <Label id="sportsPillTxt5" translation="[10, 10]" width="208" height="30" horizAlign="center" vertAlign="center" text="Tênis (0)" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Label id="sportsRightArrow" translation="[1484, 8]" width="32" height="36" horizAlign="center" vertAlign="center" text="&gt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="26" />
+                    </Label>
+                </Group>
+
+                <!-- Clear Empty-State / Diagnostic Banner for Sports -->
+                <Group id="sportsEmptyBox" translation="[0, 185]" visible="false">
+                    <Rectangle id="sportsEmptyBorder" width="1500" height="190" color="#1E2E5A" />
+                    <Rectangle translation="[2, 2]" width="1496" height="186" color="#0D1630" />
+                    <Label id="sportsEmptyTitleLbl" translation="[38, 34]" width="1420" height="38" text="Carregando programação esportiva..." color="#FFFFFF">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="26" />
+                    </Label>
+                    <Label id="sportsEmptyDescLbl" translation="[38, 84]" width="1420" height="74" wrap="true" maxLines="2" text="Buscando Futebol, NBA, UFC / MMA, Fórmula 1, Tênis e NFL no horário de Brasília." color="#9CB0D9">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
+                    </Label>
+                </Group>
+
+                <MarkupGrid
+                    id="sportsGrid"
                     translation="[0, 156]"
                     itemComponentName="PosterItem"
                     numColumns="4"
@@ -405,22 +509,72 @@
                 />
             </Group>
 
-            <!-- VIEW 4: BUSCA -->
+            <!-- VIEW 5: BUSCA (FILMES, SERIES, CANAIS, ESPORTES + BUSCAS RECENTES) -->
             <Group id="searchView" translation="[310, 40]" visible="false">
                 <Group id="searchBoxFocus" focusable="true" />
-                <Label width="900" height="44" text="Buscar Filmes, Séries e Canais" color="#FFFFFF">
+                <Group id="searchRecentFocus" focusable="true" />
+                <Label width="1100" height="44" text="Buscar Filmes, Séries, Canais e Esportes" color="#FFFFFF">
                     <Font role="font" uri="pkg:/fonts/Bold.ttf" size="36" />
                 </Label>
-                <Group id="searchBoxBtn" translation="[0, 62]">
-                    <Rectangle id="searchBoxBg" width="1100" height="58" color="#111D3E" />
-                    <Label id="searchQueryLbl" translation="[24, 14]" width="1050" height="30" text="Pressione OK para digitar o nome do filme, série ou canal..." color="#8EA3CC">
-                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="20" />
+                <Group id="searchBoxBtn" translation="[0, 56]">
+                    <Rectangle id="searchBoxBg" width="1180" height="54" color="#111D3E" />
+                    <Label id="searchQueryLbl" translation="[24, 12]" width="1132" height="30" text="Pressione OK para digitar filme, série, canal ou esporte (NBA, UFC, F1...)" color="#8EA3CC" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="19" />
                     </Label>
+                </Group>
+
+                <!-- Buscas Recentes horizontal bar -->
+                <Group id="searchRecentBar" translation="[0, 122]" visible="false">
+                    <Label id="searchRecentLbl" translation="[0, 8]" width="170" height="28" text="Recentes:" color="#6DA2FF">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                    </Label>
+                    <Group id="recPill0" translation="[118, 0]" visible="false">
+                        <Rectangle id="recPillBrd0" width="218" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg0" translation="[2, 2]" width="214" height="38" color="#111D3E" />
+                        <Label id="recPillTxt0" translation="[10, 6]" width="198" height="28" horizAlign="center" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
+                    <Group id="recPill1" translation="[346, 0]" visible="false">
+                        <Rectangle id="recPillBrd1" width="218" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg1" translation="[2, 2]" width="214" height="38" color="#111D3E" />
+                        <Label id="recPillTxt1" translation="[10, 6]" width="198" height="28" horizAlign="center" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
+                    <Group id="recPill2" translation="[574, 0]" visible="false">
+                        <Rectangle id="recPillBrd2" width="218" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg2" translation="[2, 2]" width="214" height="38" color="#111D3E" />
+                        <Label id="recPillTxt2" translation="[10, 6]" width="198" height="28" horizAlign="center" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
+                    <Group id="recPill3" translation="[802, 0]" visible="false">
+                        <Rectangle id="recPillBrd3" width="218" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg3" translation="[2, 2]" width="214" height="38" color="#111D3E" />
+                        <Label id="recPillTxt3" translation="[10, 6]" width="198" height="28" horizAlign="center" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
+                    <Group id="recPill4" translation="[1030, 0]" visible="false">
+                        <Rectangle id="recPillBrd4" width="218" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg4" translation="[2, 2]" width="214" height="38" color="#111D3E" />
+                        <Label id="recPillTxt4" translation="[10, 6]" width="198" height="28" horizAlign="center" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
+                    <Group id="recPill5" translation="[1258, 0]" visible="false">
+                        <Rectangle id="recPillBrd5" width="160" height="42" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="recPillBg5" translation="[2, 2]" width="156" height="38" color="#26142A" />
+                        <Label id="recPillTxt5" translation="[8, 6]" width="144" height="28" horizAlign="center" vertAlign="center" text="Limpar" color="#FCA5A5" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                        </Label>
+                    </Group>
                 </Group>
 
                 <MarkupGrid
                     id="searchGrid"
-                    translation="[0, 146]"
+                    translation="[0, 182]"
                     itemComponentName="PosterItem"
                     numColumns="5"
                     numRows="2"
@@ -476,46 +630,53 @@
                     </Label>
                 </Group>
 
-                <Group id="settingsBtnsGroup" translation="[0, 330]">
+                <Group id="settingsBtnsGroup" translation="[0, 326]">
                     <Group id="setBtn0" translation="[0, 0]">
-                        <Rectangle id="setBg0" width="900" height="52" color="#1D63FF" />
-                        <Label id="setTxt0" translation="[24, 11]" width="852" height="30" text="Sincronizar config.json do GitHub e atualizar catálogos" color="#FFFFFF">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                        <Rectangle id="setBg0" width="940" height="48" color="#1D63FF" />
+                        <Label id="setTxt0" translation="[24, 9]" width="892" height="30" text="Sincronizar config.json do GitHub e atualizar catálogos" color="#FFFFFF">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn1" translation="[0, 62]">
-                        <Rectangle id="setBg1" width="900" height="52" color="#111D3E" />
-                        <Label id="setTxt1" translation="[24, 11]" width="852" height="30" text="Editar URL do config.json remoto (GitHub)" color="#DCE6FA">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    <Group id="setBtn1" translation="[0, 56]">
+                        <Rectangle id="setBg1" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt1" translation="[24, 9]" width="892" height="30" text="Novidades da Versão e Notas de Atualização" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn2" translation="[0, 124]">
-                        <Rectangle id="setBg2" width="900" height="52" color="#111D3E" />
-                        <Label id="setTxt2" translation="[24, 11]" width="852" height="30" text="Provedores Extras de TV (Add-ons manifest.json)" color="#DCE6FA">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    <Group id="setBtn2" translation="[0, 112]">
+                        <Rectangle id="setBg2" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt2" translation="[24, 9]" width="892" height="30" text="Editar URL do config.json remoto (GitHub)" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn3" translation="[0, 186]">
-                        <Rectangle id="setBg3" width="900" height="52" color="#111D3E" />
-                        <Label id="setTxt3" translation="[24, 11]" width="852" height="30" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    <Group id="setBtn3" translation="[0, 168]">
+                        <Rectangle id="setBg3" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt3" translation="[24, 9]" width="892" height="30" text="Provedores Extras de TV (Add-ons manifest.json)" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn4" translation="[0, 248]">
-                        <Rectangle id="setBg4" width="900" height="52" color="#111D3E" />
-                        <Label id="setTxt4" translation="[24, 11]" width="852" height="30" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    <Group id="setBtn4" translation="[0, 224]">
+                        <Rectangle id="setBg4" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt4" translation="[24, 9]" width="892" height="30" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
-                    <Group id="setBtn5" translation="[0, 310]">
-                        <Rectangle id="setBg5" width="900" height="52" color="#111D3E" />
-                        <Label id="setTxt5" translation="[24, 11]" width="852" height="30" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
-                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    <Group id="setBtn5" translation="[0, 280]">
+                        <Rectangle id="setBg5" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt5" translation="[24, 9]" width="892" height="30" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn6" translation="[0, 336]">
+                        <Rectangle id="setBg6" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt6" translation="[24, 9]" width="892" height="30" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
                 </Group>
@@ -718,6 +879,96 @@
 
         <!-- Auto-load debounce timer for Filmes / Séries category pills -->
         <Timer id="catDebounceTimer" repeat="false" duration="0.35" />
+
+        <!-- Redesigned Update & Changelog Cards Modal (v1.1.28) -->
+        <Group id="changelogOverlay" visible="false">
+            <Group id="changelogFocus" focusable="true" />
+            <Rectangle width="1920" height="1080" color="#050A18" opacity="0.93" />
+            <Group translation="[210, 74]">
+                <Rectangle width="1500" height="932" color="#1D63FF" />
+                <Rectangle translation="[2, 2]" width="1496" height="928" color="#0B132B" />
+
+                <!-- Header -->
+                <Rectangle translation="[46, 34]" width="248" height="32" color="#1D63FF" />
+                <Label id="clBadgeLbl" translation="[46, 34]" width="248" height="32" horizAlign="center" vertAlign="center" text="NOVIDADES DO APP" color="#FFFFFF">
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
+                </Label>
+                <Label id="clHeaderTitleLbl" translation="[46, 78]" width="1408" height="44" text="Atualização e Novidades · BestCine TV" color="#FFFFFF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="34" />
+                </Label>
+                <Label id="clHeaderSubLbl" translation="[46, 128]" width="1408" height="28" text="Confira o que entrou nas versões recentes para Roku TV" color="#9CB0D9" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="19" />
+                </Label>
+
+                <!-- Card 0 (Main / Latest Version) -->
+                <Group id="clCard0" translation="[46, 174]">
+                    <Rectangle width="1408" height="264" color="#1E3A8A" />
+                    <Rectangle translation="[2, 2]" width="1404" height="260" color="#101B38" />
+                    <Rectangle translation="[24, 18]" width="110" height="30" color="#1D63FF" />
+                    <Label id="clVer0" translation="[24, 18]" width="110" height="30" horizAlign="center" vertAlign="center" text="v1.1.28" color="#FFFFFF">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
+                    </Label>
+                    <Label id="clTitle0" translation="[150, 18]" width="1230" height="30" vertAlign="center" text="" color="#FFFFFF" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="21" />
+                    </Label>
+                    <Label id="clBody0" translation="[24, 58]" width="1360" height="190" wrap="true" maxLines="7" text="" color="#D6E2FF">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="17" />
+                    </Label>
+                </Group>
+
+                <!-- Card 1 (Previous Version) -->
+                <Group id="clCard1" translation="[46, 454]">
+                    <Rectangle width="1408" height="190" color="#1E2E5A" />
+                    <Rectangle translation="[2, 2]" width="1404" height="186" color="#0E1730" />
+                    <Rectangle translation="[24, 16]" width="110" height="28" color="#16357A" />
+                    <Label id="clVer1" translation="[24, 16]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.27" color="#DCE6FA">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
+                    </Label>
+                    <Label id="clTitle1" translation="[150, 16]" width="1230" height="28" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    </Label>
+                    <Label id="clBody1" translation="[24, 52]" width="1360" height="126" wrap="true" maxLines="5" text="" color="#B4C2E0">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="16" />
+                    </Label>
+                </Group>
+
+                <!-- Card 2 (Older Version) -->
+                <Group id="clCard2" translation="[46, 660]">
+                    <Rectangle width="1408" height="114" color="#1A284F" />
+                    <Rectangle translation="[2, 2]" width="1404" height="110" color="#0D152C" />
+                    <Rectangle translation="[24, 14]" width="110" height="28" color="#162952" />
+                    <Label id="clVer2" translation="[24, 14]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.26" color="#9CB0D9">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
+                    </Label>
+                    <Label id="clTitle2" translation="[150, 14]" width="1230" height="28" vertAlign="center" text="" color="#B4C2E0" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                    </Label>
+                    <Label id="clBody2" translation="[24, 48]" width="1360" height="56" wrap="true" maxLines="2" text="" color="#8EA3CC">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="16" />
+                    </Label>
+                </Group>
+
+                <!-- Credits & Action Buttons -->
+                <Label id="clCreditLbl" translation="[46, 792]" width="1408" height="26" text="BestCine TV para Roku · Projeto comunitário BestCine (github.com/Killerman47/Bestcine-tv-roku)" color="#6F82AA">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="16" />
+                </Label>
+
+                <Group translation="[46, 836]">
+                    <Group id="clBtn0" translation="[0, 0]">
+                        <Rectangle id="clBtnBg0" width="280" height="54" color="#1D63FF" />
+                        <Label id="clBtnTxt0" width="280" height="54" horizAlign="center" vertAlign="center" text="Entendi" color="#FFFFFF">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                        </Label>
+                    </Group>
+                    <Group id="clBtn1" translation="[304, 0]" visible="false">
+                        <Rectangle id="clBtnBg1" width="380" height="54" color="#131F42" />
+                        <Label id="clBtnTxt1" width="380" height="54" horizAlign="center" vertAlign="center" text="Não mostrar para esta versão" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
+                        </Label>
+                    </Group>
+                </Group>
+            </Group>
+        </Group>
 
         <!-- QR Code Device-Link Login Screen -->
         <LoginScreen id="loginScreen" visible="true" />

@@ -28,12 +28,27 @@ sub applyLayout()
     m.artStage.width = w - 6
     m.artStage.height = artH
 
+    isSportCard = false
     isLiveCard = true
-    if m.top.itemContent <> invalid and m.top.itemContent.live = false then
-        isLiveCard = false
+    if m.top.itemContent <> invalid then
+        if m.top.itemContent.HasField("mediaType") and m.top.itemContent.mediaType = "sport" then
+            isSportCard = true
+        end if
+        if m.top.itemContent.live = false then
+            isLiveCard = false
+        end if
     end if
 
-    if isLiveCard then
+    if isSportCard then
+        m.posterImg.translation = [3, 3]
+        m.posterImg.width = w - 6
+        m.posterImg.height = artH
+        m.posterImg.loadWidth = 320
+        m.posterImg.loadHeight = 180
+        m.posterImg.loadDisplayMode = "scaleToZoom"
+        m.posterImg.loadingBitmapUri = "pkg:/images/sport_futebol.png"
+        m.posterImg.failedBitmapUri = "pkg:/images/sport_futebol.png"
+    else if isLiveCard then
         m.posterImg.translation = [16, 12]
         m.posterImg.width = w - 32
         m.posterImg.height = artH - 18

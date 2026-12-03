@@ -37,6 +37,8 @@ sub executeTask()
         m.top.result = doLoadDetails(base, m.top.token, m.top.mediaType, m.top.mediaId, m.top.tmdbId)
     else if act = "load_player_extras" then
         m.top.result = doLoadPlayerExtras(m.top.mediaType, m.top.mediaId, m.top.tmdbId)
+    else if act = "load_sports" then
+        m.top.result = doLoadSportsToday()
     end if
 end sub
 
@@ -61,10 +63,18 @@ function httpGetSigned(url as String, token as String, timeoutMs = 14000 as Inte
     if http.AsyncGetToString() then
         msg = wait(timeoutMs, port)
         if type(msg) = "roUrlEvent" then
-            return { code: msg.GetResponseCode(), body: msg.GetString() }
+            fReason = ""
+            if msg.GetResponseCode() <= 0 or msg.GetResponseCode() >= 400 then
+                fReason = msg.GetFailureReason()
+                if fReason = invalid then fReason = ""
+            end if
+            return { code: msg.GetResponseCode(), body: msg.GetString(), reason: fReason }
+        else
+            http.AsyncCancel()
+            return { code: -28, body: "", reason: "timeout" }
         end if
     end if
-    return { code: 0, body: "" }
+    return { code: 0, body: "", reason: "Falha ao iniciar requisição HTTP" }
 end function
 
 ' Official BestCine TV TMDB helper: tries api.themoviedb.org first, falls back to api.tmdb.org if ISP blocks it
@@ -299,6 +309,9 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
     diagNotes.Push("manifest:" + manResp.code.ToStr().Trim())
 
     ' 2. Official BestCine Live TV catalog: /<token>/bestcine-tv/catalog.json (SIGNED)
+    bestcineChannels = []
+    extraChannels = []
+    tvErrorMsg = ""
     liveResp = httpGetSigned(acctBase + "/bestcine-tv/catalog.json", token)
     diagNotes.Push("tv:" + liveResp.code.ToStr().Trim())
     if liveResp.code >= 200 and liveResp.code < 300 and liveResp.body <> "" then
@@ -306,22 +319,35 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         if metas <> invalid then
             for each mItem in metas
                 ch = normalizeLiveItem(mItem, acctBase)
-                if ch <> invalid then channels.Push(ch)
+                if ch <> invalid then
+                    ch.isExtraSource = false
+                    bestcineChannels.Push(ch)
+                    channels.Push(ch)
+                end if
             end for
         end if
+        if bestcineChannels.Count() = 0 then
+            tvErrorMsg = "Grade de canais retornou vazia para esta conta."
+        end if
+    else
+        rTxt = ""
+        if liveResp.reason <> invalid then rTxt = liveResp.reason
+        tvErrorMsg = BestCine_ClassifyHttpError(liveResp.code, rTxt)
     end if
 
-    ' 3. Optional user or remote config M3U list
+    ' 3. Optional user or remote config M3U list (tagged as extra source -> goes to END of category bar)
     if effM3u <> invalid and effM3u <> "" then
         m3uResp = httpGetSigned(effM3u, "")
         if m3uResp.code >= 200 and m3uResp.code < 300 and m3uResp.body <> "" then
             for each c in parseM3uPlaylist(m3uResp.body)
+                c.isExtraSource = true
+                extraChannels.Push(c)
                 channels.Push(c)
             end for
         end if
     end if
 
-    ' 3b. Extra TV Add-ons (Stremio-format manifest.json providers from Ajustes / remote config)
+    ' 3b. Extra TV Add-ons (Stremio-format manifest.json providers -> goes to END of category bar)
     extraAddons = []
     localAddons = BestCine_LoadExtraTvAddons()
     for each la in localAddons
@@ -343,6 +369,8 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         if type(addon) = "roAssociativeArray" and addon.url <> invalid and addon.url <> "" then
             addonChs = fetchExtraTvAddonChannels(addon.name, addon.url)
             for each ac in addonChs
+                ac.isExtraSource = true
+                extraChannels.Push(ac)
                 channels.Push(ac)
                 extraTvCount = extraTvCount + 1
             end for
@@ -393,24 +421,74 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         rows.Push({ title: "Séries em Alta na Semana", isLiveRow: false, items: topSeries })
     end if
 
-    ' Group Live TV channels by category (case-insensitive dedupe)
+    ' Group Live TV channels:
+    '   1. Everything containing "Canais |" FIRST (official BestCine categories)
+    '   2. Other non-generic BestCine categories (if any)
+    '   3. Extra source categories (Add-ons / M3U) at the END of the category ruler
+    '   4. Generic tabs (Outros, Geral, Sem Categoria, TV, Canais, Ao Vivo, Live, etc.) REMOVED from the ruler!
     groupsMap = {}
     canonName = {}
-    groupOrder = []
-    for each ch in channels
+    bcPipeOrder = []
+    bcOtherOrder = []
+    extraOrder = []
+
+    ' Pass 1: Official BestCine channels
+    for each ch in bestcineChannels
         grp = ch.category
-        if grp = invalid or grp.Trim() = "" then grp = "Outros"
+        if grp = invalid or grp.Trim() = "" then grp = ""
         grp = grp.Trim()
         gKey = LCase(grp)
-        if not canonName.DoesExist(gKey) then
-            canonName[gKey] = grp
-            groupsMap[grp] = []
-            groupOrder.Push(grp)
+        hasPipe = (Instr(1, gKey, "canais |") > 0 or Instr(1, gKey, "canais|") > 0)
+        isGen = (not hasPipe) and isGenericTvCategory(grp)
+        if not isGen and grp <> "" then
+            if not canonName.DoesExist(gKey) then
+                canonName[gKey] = grp
+                groupsMap[grp] = []
+                if hasPipe then
+                    bcPipeOrder.Push(grp)
+                else
+                    bcOtherOrder.Push(grp)
+                end if
+            end if
+            realGrp = canonName[gKey]
+            ch.category = realGrp
+            groupsMap[realGrp].Push(ch)
         end if
-        realGrp = canonName[gKey]
-        ch.category = realGrp
-        groupsMap[realGrp].Push(ch)
     end for
+
+    ' Pass 2: Extra source channels (Add-ons / M3U) strictly at the END of the category ruler!
+    for each exCh in extraChannels
+        grp = exCh.category
+        if grp = invalid or grp.Trim() = "" then grp = ""
+        grp = grp.Trim()
+        gKey = LCase(grp)
+        if grp <> "" and not isGenericTvCategory(grp) then
+            if canonName.DoesExist(gKey) then
+                exGrp = grp + " (Extra)"
+                exKey = LCase(exGrp)
+                if not canonName.DoesExist(exKey) then
+                    canonName[exKey] = exGrp
+                    groupsMap[exGrp] = []
+                    extraOrder.Push(exGrp)
+                end if
+                realGrp = canonName[exKey]
+                exCh.category = realGrp
+                exCh.subtitle = realGrp
+                groupsMap[realGrp].Push(exCh)
+            else
+                canonName[gKey] = grp
+                groupsMap[grp] = []
+                extraOrder.Push(grp)
+                exCh.category = grp
+                groupsMap[grp].Push(exCh)
+            end if
+        end if
+    end for
+
+    groupOrder = []
+    for each g0 in bcPipeOrder : groupOrder.Push(g0) : end for
+    for each g1 in bcOtherOrder : groupOrder.Push(g1) : end for
+    for each g2 in extraOrder : groupOrder.Push(g2) : end for
 
     ' Add top 4 Live TV groups on Home (full list with category filter is in Guia TV!)
     liveLim = 4
@@ -425,7 +503,10 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         if i > 0 then diagStr = diagStr + " | "
         diagStr = diagStr + diagNotes[i]
     end for
-    diagStr = diagStr + " | canais:" + channels.Count().ToStr().Trim()
+    diagStr = BestCine_MaskTokens(diagStr + " | canais:" + channels.Count().ToStr().Trim())
+    if tvErrorMsg <> "" and channels.Count() > 0 then
+        tvErrorMsg = ""
+    end if
 
     return {
         ok: true,
@@ -436,6 +517,7 @@ function doLoadCatalog(base as String, token as String, m3uUrl as String) as Obj
         tvCategories: groupOrder,
         remoteConfig: remoteCfg,
         configSource: cfgSync.source,
+        tvError: BestCine_MaskTokens(tvErrorMsg),
         diag: diagStr
     }
 end function
@@ -624,22 +706,49 @@ function normalizeLiveItem(raw as Object, acctBase as String) as Object
     if cname = "" then return invalid
     if cid = "" then cid = cname
 
-    grp = getStrField(raw, ["group", "group_title", "category", "categoria"])
-    if grp = "" and raw.genres <> invalid then
+    grp = stripNonLatin1(getStrField(raw, ["group", "group_title", "group-title", "category", "categoria"]))
+    ' Prefer an official "Canais | ..." category if present in genres/genre arrays!
+    if (grp = "" or Instr(1, LCase(grp), "canais |") = 0) and raw.genres <> invalid then
         if type(raw.genres) = "roArray" and raw.genres.Count() > 0 then
-            grp = raw.genres[0].ToStr().Trim()
-        else if type(raw.genres) = "roString" or type(raw.genres) = "String" then
-            grp = raw.genres.Trim()
+            bestG = ""
+            for each gv in raw.genres
+                gs = stripNonLatin1(gv.ToStr().Trim())
+                if gs <> "" then
+                    if Instr(1, LCase(gs), "canais |") > 0 or Instr(1, LCase(gs), "canais|") > 0 then
+                        bestG = gs
+                        exit for
+                    else if bestG = "" and not isGenericTvCategory(gs) then
+                        bestG = gs
+                    end if
+                end if
+            end for
+            if bestG <> "" then grp = bestG
+        else if (type(raw.genres) = "roString" or type(raw.genres) = "String") and grp = "" then
+            grp = stripNonLatin1(raw.genres.Trim())
         end if
     end if
-    if grp = "" and raw.genre <> invalid then
+    if (grp = "" or Instr(1, LCase(grp), "canais |") = 0) and raw.genre <> invalid then
         if type(raw.genre) = "roArray" and raw.genre.Count() > 0 then
-            grp = raw.genre[0].ToStr().Trim()
-        else if type(raw.genre) = "roString" or type(raw.genre) = "String" then
-            grp = raw.genre.Trim()
+            bestG2 = ""
+            for each gv2 in raw.genre
+                gs2 = stripNonLatin1(gv2.ToStr().Trim())
+                if gs2 <> "" then
+                    if Instr(1, LCase(gs2), "canais |") > 0 or Instr(1, LCase(gs2), "canais|") > 0 then
+                        bestG2 = gs2
+                        exit for
+                    else if bestG2 = "" and not isGenericTvCategory(gs2) then
+                        bestG2 = gs2
+                    end if
+                end if
+            end for
+            if bestG2 <> "" then grp = bestG2
+        else if (type(raw.genre) = "roString" or type(raw.genre) = "String") and grp = "" then
+            grp = stripNonLatin1(raw.genre.Trim())
         end if
     end if
-    if grp = "" then grp = "Outros"
+    if isGenericTvCategory(grp) then
+        grp = ""
+    end if
 
     logo = getStrField(raw, ["logo", "poster"])
     if logo = "" then logo = "pkg:/images/fallback_channel.png"
@@ -652,15 +761,16 @@ function normalizeLiveItem(raw as Object, acctBase as String) as Object
         needsRes = true
     end if
 
-    desc = getStrField(raw, ["description"])
-    if desc = "" then desc = "Canal ao vivo · " + grp
+    ' Keep only real non-generic channel description; card subtitle shows clean BestCine category (card already has AO VIVO badge!)
+    rawDesc = stripNonLatin1(getStrField(raw, ["description"]))
+    desc = cleanGenericTvDesc(rawDesc, cname, grp)
 
     return {
         id: cid,
         tmdbId: "",
-        title: cname,
+        title: stripNonLatin1(cname),
         category: grp,
-        subtitle: "AO VIVO · " + grp,
+        subtitle: grp,
         mediaType: "tv",
         poster: logo,
         backdrop: bg,
@@ -976,13 +1086,13 @@ function parseM3uPlaylist(raw as String) as Object
                 tmdbId: "",
                 title: curTitle,
                 category: curGroup,
-                subtitle: "AO VIVO · " + curGroup,
+                subtitle: curGroup,
                 mediaType: "tv",
                 poster: curLogo,
                 backdrop: "pkg:/images/login_fundo.jpg",
                 streamUrl: l,
                 streamFormat: detectStreamFormat(l),
-                description: "Canal M3U · " + curGroup,
+                description: curGroup,
                 isLive: true,
                 needsResolve: false
             })
@@ -1102,14 +1212,13 @@ function fetchExtraTvAddonChannels(providerName as String, manifestUrl as String
                     sUrl = addonBase + "/stream/" + tvType + "/" + urlEscapeStr(cid) + ".json"
                     needsRes = true
                 end if
-                desc = stripNonLatin1(getStrField(raw, ["description"]))
-                if desc = "" then desc = "Canal ao vivo · " + pName
+                desc = cleanGenericTvDesc(stripNonLatin1(getStrField(raw, ["description"])), cname, pName)
                 out.Push({
                     id: pName + ":" + cid,
                     tmdbId: "",
                     title: cname,
                     category: pName,
-                    subtitle: "AO VIVO · " + pName,
+                    subtitle: pName,
                     mediaType: "tv",
                     poster: logo,
                     backdrop: "pkg:/images/login_fundo.jpg",
@@ -1458,4 +1567,1025 @@ function extractSecVal(obj as Object, keys as Object) as Integer
         end if
     end for
     return -1
+end function
+
+
+' ============================================================================
+' v1.1.28: CLEAN TV DESC, REAL BROADCASTERS (FUTEBOLNATV + ESPN) & SPORTS SORT
+' ============================================================================
+function isGenericTvCategory(grpRaw as String) as Boolean
+    if grpRaw = invalid then return true
+    g = LCase(grpRaw.Trim())
+    if g = "" then return true
+    if Instr(1, g, "canais |") > 0 or Instr(1, g, "canais|") > 0 then return false
+    if g = "outros" or g = "outro" or g = "geral" or g = "gerais" or g = "sem categoria" or g = "sem grupo" then return true
+    if g = "tv" or g = "canais" or g = "ao vivo" or g = "tv ao vivo" or g = "live" or g = "live tv" then return true
+    if g = "undefined" or g = "null" or g = "none" or g = "n/a" or g = "todos" or g = "all" then return true
+    if g = "diversos" or g = "variados" or g = "outros canais" or g = "canais diversos" or g = "canais gerais" or g = "canais ao vivo" then return true
+    if g = "lista m3u" or g = "m3u" or g = "iptv" or g = "fonte extra" or g = "tv extra" or g = "geral / outros" then return true
+    return false
+end function
+
+function cleanGenericTvDesc(rawDesc as String, chName as String, grpName as String) as String
+    if rawDesc = invalid or rawDesc.Trim() = "" then return grpName
+    dLow = LCase(rawDesc.Trim())
+    if dLow = LCase(chName) or dLow = LCase(grpName) then return grpName
+    if Left(dLow, 13) = "canal ao vivo" or Left(dLow, 12) = "assista ao v" or Left(dLow, 10) = "tv ao vivo" or Left(dLow, 11) = "transmissao" or Left(dLow, 11) = "transmissão" or dLow = "ao vivo" or dLow = "live tv" or dLow = "live channel" or dLow = "canal 24h" then
+        return grpName
+    end if
+    return rawDesc.Trim()
+end function
+
+function normalizeSearchKey(rawTxt as String) as String
+    if rawTxt = invalid or rawTxt = "" then return ""
+    s = LCase(rawTxt.Trim())
+    s = s.Replace("á", "a").Replace("à", "a").Replace("â", "a").Replace("ã", "a").Replace("ä", "a")
+    s = s.Replace("é", "e").Replace("è", "e").Replace("ê", "e").Replace("ë", "e")
+    s = s.Replace("í", "i").Replace("ì", "i").Replace("î", "i").Replace("ï", "i")
+    s = s.Replace("ó", "o").Replace("ò", "o").Replace("ô", "o").Replace("õ", "o").Replace("ö", "o")
+    s = s.Replace("ú", "u").Replace("ù", "u").Replace("û", "u").Replace("ü", "u")
+    s = s.Replace("ç", "c").Replace("ñ", "n")
+    out = ""
+    prevSp = false
+    n = Len(s)
+    for i = 1 to n
+        ch = Mid(s, i, 1)
+        cNum = Asc(ch)
+        isAlnum = (cNum >= 97 and cNum <= 122) or (cNum >= 48 and cNum <= 57)
+        if isAlnum then
+            out = out + ch
+            prevSp = false
+        else
+            if not prevSp then
+                out = out + " "
+                prevSp = true
+            end if
+        end if
+    end for
+    return out.Trim()
+end function
+
+function normalizeClubAliases(normTxt as String) as String
+    if normTxt = invalid or normTxt = "" then return ""
+    s = " " + normTxt + " "
+    s = s.Replace(" athletico paranaense ", " athletico ")
+    s = s.Replace(" athletico pr ", " athletico ")
+    s = s.Replace(" atletico pr ", " athletico ")
+    s = s.Replace(" atletico paranaense ", " athletico ")
+    s = s.Replace(" atletico mineiro ", " atletico mg ")
+    s = s.Replace(" atletico goianiense ", " atletico go ")
+    s = s.Replace(" red bull bragantino ", " bragantino ")
+    s = s.Replace(" rb bragantino ", " bragantino ")
+    s = s.Replace(" vasco da gama ", " vasco ")
+    s = s.Replace(" botafogo rj ", " botafogo ")
+    s = s.Replace(" botafogo sp ", " botafogosp ")
+    s = s.Replace(" america mineiro ", " america mg ")
+    s = s.Replace(" sport recife ", " sport ")
+    s = s.Replace(" operario pr ", " operario ")
+    s = s.Replace(" operario ferroviario ", " operario ")
+    s = s.Replace(" sao paulo ", " saopaulo ")
+    s = s.Replace(" manchester united ", " manutd ")
+    s = s.Replace(" man united ", " manutd ")
+    s = s.Replace(" manchester city ", " mancity ")
+    s = s.Replace(" man city ", " mancity ")
+    s = s.Replace(" real madrid ", " realmadrid ")
+    s = s.Replace(" atletico de madrid ", " atleticomadrid ")
+    s = s.Replace(" atletico madrid ", " atleticomadrid ")
+    s = s.Replace(" paris saint germain ", " psg ")
+    s = s.Replace(" bayern munich ", " bayern ")
+    s = s.Replace(" bayern de munique ", " bayern ")
+    s = s.Replace(" inter de milao ", " intermilao ")
+    s = s.Replace(" internazionale ", " intermilao ")
+    s = s.Replace(" ac milan ", " milan ")
+    return s.Trim()
+end function
+
+function decodeBasicHtmlEntities(rawTxt as String) as String
+    if rawTxt = invalid or rawTxt = "" then return ""
+    s = rawTxt
+    s = s.Replace("&amp;", "&").Replace("&nbsp;", " ").Replace("&#39;", "'").Replace("&#x27;", "'").Replace("&quot;", Chr(34))
+    s = s.Replace("&aacute;", "á").Replace("&atilde;", "ã").Replace("&acirc;", "â").Replace("&agrave;", "à")
+    s = s.Replace("&eacute;", "é").Replace("&ecirc;", "ê").Replace("&iacute;", "í")
+    s = s.Replace("&oacute;", "ó").Replace("&otilde;", "õ").Replace("&ocirc;", "ô")
+    s = s.Replace("&uacute;", "ú").Replace("&ccedil;", "ç")
+    s = s.Replace("&Aacute;", "Á").Replace("&Atilde;", "Ã").Replace("&Acirc;", "Â")
+    s = s.Replace("&Eacute;", "É").Replace("&Ecirc;", "Ê").Replace("&Iacute;", "Í")
+    s = s.Replace("&Oacute;", "Ó").Replace("&Otilde;", "Õ").Replace("&Uacute;", "Ú").Replace("&Ccedil;", "Ç")
+    return stripNonLatin1(s)
+end function
+
+function stripHtmlTags(rawHtml as String) as String
+    if rawHtml = invalid or rawHtml = "" then return ""
+    out = ""
+    inTag = false
+    n = Len(rawHtml)
+    for i = 1 to n
+        ch = Mid(rawHtml, i, 1)
+        if ch = "<" then
+            inTag = true
+        else if ch = ">" then
+            inTag = false
+            out = out + " "
+        else if not inTag then
+            out = out + ch
+        end if
+    end for
+    return decodeBasicHtmlEntities(out)
+end function
+
+function extractHtmlAttr(tagHeader as String, attrName as String) as String
+    needle = attrName + "=" + Chr(34)
+    p = Instr(1, tagHeader, needle)
+    if p <= 0 then return ""
+    tail = Mid(tagHeader, p + Len(needle))
+    qEnd = Instr(1, tail, Chr(34))
+    if qEnd <= 1 then return ""
+    return Left(tail, qEnd - 1).Trim()
+end function
+
+function fetchFutebolNaTvMap(todayYmd as String) as Object
+    entries = []
+    http = createHttp("https://www.futebolnatv.com.br/")
+    http.AddHeader("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+    port = CreateObject("roMessagePort")
+    http.SetMessagePort(port)
+    body = ""
+    if http.AsyncGetToString() then
+        msg = wait(8500, port)
+        if type(msg) = "roUrlEvent" and msg.GetResponseCode() >= 200 and msg.GetResponseCode() < 300 then
+            body = msg.GetString()
+        else
+            http.AsyncCancel()
+        end if
+    end if
+    if body = "" then return entries
+
+    ' Scan <article class="match ... </article> using Instr (fast, zero-copy memory safe on Roku!)
+    artNeedle = "<article class=" + Chr(34) + "match"
+    curCursor = 1
+    totalLen = Len(body)
+
+    while curCursor < totalLen and entries.Count() < 110
+        artStart = Instr(curCursor, body, artNeedle)
+        if artStart <= 0 then exit while
+        artEnd = Instr(artStart + 20, body, "</article>")
+        if artEnd <= 0 then
+            blk = Mid(body, artStart, 4000)
+            curCursor = totalLen
+        else
+            blk = Mid(body, artStart, artEnd - artStart)
+            curCursor = artEnd + 10
+        end if
+
+        ' Extract data-ts and data-status from opening <article ...> tag
+        openTagEnd = Instr(1, blk, ">")
+        openTag = ""
+        if openTagEnd > 1 then openTag = Left(blk, openTagEnd)
+        dataTsStr = extractHtmlAttr(openTag, "data-ts")
+        dataStatus = LCase(extractHtmlAttr(openTag, "data-status"))
+        tsSec = 0
+        if dataTsStr <> "" then tsSec = Int(Val(dataTsStr))
+
+        ' Check date & time in Brasilia (UTC-3)
+        brtYmd = todayYmd
+        brtHhmm = ""
+        if tsSec > 1000000000 then
+            dtB = CreateObject("roDateTime")
+            dtB.FromSeconds(tsSec - 10800)
+            brtYmd = formatDateYMD(dtB)
+            brtHhmm = formatTwoDigits(dtB.GetHours()) + ":" + formatTwoDigits(dtB.GetMinutes())
+        end if
+
+        ' Determine live / finished / upcoming state
+        blkUp = UCase(blk)
+        stCode = "pre"
+        if dataStatus = "live" or dataStatus = "in" or Instr(1, blkUp, "AO VIVO") > 0 or Instr(1, blkUp, ">INT<") > 0 or Instr(1, blkUp, "INTERVALO") > 0 then
+            stCode = "in"
+        else if dataStatus = "finished" or dataStatus = "post" or dataStatus = "ft" or Instr(1, blkUp, ">FIM<") > 0 or Instr(1, blkUp, "ENCERRADO") > 0 then
+            stCode = "post"
+        end if
+
+        ' Extract FULL m-teams block (NEVER cut at first </div> - cut ONLY at m-channels!)
+        teamsTxt = ""
+        tIdx = Instr(1, blk, "class=" + Chr(34) + "m-teams")
+        if tIdx > 0 then
+            afterT = Mid(blk, tIdx)
+            gtIdx = Instr(1, afterT, ">")
+            if gtIdx > 0 then
+                innerT = Mid(afterT, gtIdx + 1)
+                chMark = Instr(1, innerT, "class=" + Chr(34) + "m-channels")
+                if chMark > 0 then innerT = Left(innerT, chMark - 1)
+                teamsTxt = stripHtmlTags(innerT)
+            end if
+        end if
+
+        ' Extract ALL channels inside m-channels (both <span>...</span> and alt/title fallback!)
+        chList = []
+        cIdx = Instr(1, blk, "class=" + Chr(34) + "m-channels")
+        if cIdx > 0 then
+            chBlock = Mid(blk, cIdx)
+            spCursor = 1
+            chBlkLen = Len(chBlock)
+            while spCursor < chBlkLen and chList.Count() < 8
+                spStart = Instr(spCursor, chBlock, "<span")
+                if spStart <= 0 then exit while
+                gt2 = Instr(spStart + 5, chBlock, ">")
+                if gt2 <= 0 then exit while
+                spEnd = Instr(gt2 + 1, chBlock, "</span>")
+                if spEnd <= 0 then exit while
+                chRaw = Mid(chBlock, gt2 + 1, spEnd - gt2 - 1)
+                chClean = stripHtmlTags(chRaw)
+                spCursor = spEnd + 7
+                if Len(chClean) >= 2 then
+                    dupC = false
+                    for each exC in chList
+                        if LCase(exC) = LCase(chClean) then dupC = true
+                    end for
+                    if not dupC then chList.Push(chClean)
+                end if
+            end while
+        end if
+
+        if teamsTxt <> "" then
+            tNorm = normalizeClubAliases(normalizeSearchKey(teamsTxt))
+            entries.Push({
+                teamsRaw: teamsTxt,
+                teamsNorm: tNorm,
+                channels: chList,
+                statusCode: stCode,
+                ymd: brtYmd,
+                hhmm: brtHhmm,
+                epochSec: tsSec,
+                matchedToEspn: false
+            })
+        end if
+    end while
+    return entries
+end function
+
+function extractTeamCoreTokens(teamRaw as String) as Object
+    norm = normalizeClubAliases(normalizeSearchKey(teamRaw))
+    tokens = []
+    if norm = "" then return tokens
+    skipWords = { fc: 1, sc: 1, ec: 1, ac: 1, cf: 1, cd: 1, ca: 1, cr: 1, se: 1, club: 1, clube: 1, esportivo: 1, esporte: 1, futebol: 1, de: 1, do: 1, da: 1, dos: 1, das: 1, del: 1, el: 1, la: 1, los: 1, real: 1, sporting: 1, united: 1, city: 1, santa: 1, santo: 1, porto: 1, vila: 1 }
+    rawWords = norm.Split(" ")
+    for each w in rawWords
+        if Len(w) >= 4 and not skipWords.DoesExist(w) then
+            tokens.Push(w)
+        end if
+    end for
+    if tokens.Count() = 0 then
+        for each w2 in rawWords
+            if Len(w2) >= 3 then tokens.Push(w2)
+        end for
+    end if
+    return tokens
+end function
+
+function findFutebolNaTvChannels(homeName as String, awayName as String, evName as String, fnMap as Object) as Object
+    out = []
+    if type(fnMap) <> "roArray" or fnMap.Count() = 0 then return out
+
+    hToks = extractTeamCoreTokens(homeName)
+    aToks = extractTeamCoreTokens(awayName)
+    if hToks.Count() = 0 and aToks.Count() = 0 then return out
+
+    bestScore = 0
+    bestRow = invalid
+
+    for each row in fnMap
+        tn = " " + row.teamsNorm + " "
+        hHit = false
+        for each ht in hToks
+            if Instr(1, tn, ht) > 0 then
+                hHit = true
+                exit for
+            end if
+        end for
+        aHit = false
+        for each at in aToks
+            if Instr(1, tn, at) > 0 then
+                aHit = true
+                exit for
+            end if
+        end for
+
+        score = 0
+        if hHit and aHit then
+            score = 3
+        else if (hHit or aHit) and (hToks.Count() = 0 or aToks.Count() = 0) then
+            score = 2
+        end if
+
+        if score > bestScore then
+            bestScore = score
+            bestRow = row
+            if score = 3 then exit for
+        end if
+    end for
+
+    if bestScore >= 2 and bestRow <> invalid then
+        bestRow.matchedToEspn = true
+        for each c in bestRow.channels : out.Push(c) : end for
+    end if
+    return out
+end function
+
+function extractEspnBroadcasts(compObj as Object) as Object
+    out = []
+    if type(compObj) <> "roAssociativeArray" then return out
+
+    if type(compObj.geoBroadcasts) = "roArray" then
+        for each gb in compObj.geoBroadcasts
+            if type(gb) = "roAssociativeArray" and type(gb.media) = "roAssociativeArray" then
+                nm = stripNonLatin1(getStrField(gb.media, ["shortName", "name"]))
+                if nm <> "" and out.Count() < 6 then
+                    dupG = false
+                    for each ex in out
+                        if LCase(ex) = LCase(nm) then dupG = true
+                    end for
+                    if not dupG then out.Push(nm)
+                end if
+            end if
+        end for
+    end if
+
+    if type(compObj.broadcasts) = "roArray" then
+        for each b in compObj.broadcasts
+            if type(b) = "roAssociativeArray" then
+                if type(b.names) = "roArray" then
+                    for each bn in b.names
+                        if (type(bn) = "roString" or type(bn) = "String") and out.Count() < 6 then
+                            nm = stripNonLatin1(bn)
+                            if nm <> "" then
+                                dupB = false
+                                for each ex in out
+                                    if LCase(ex) = LCase(nm) then dupB = true
+                                end for
+                                if not dupB then out.Push(nm)
+                            end if
+                        end if
+                    end for
+                else if type(b.media) = "roAssociativeArray" then
+                    nm = stripNonLatin1(getStrField(b.media, ["shortName", "name"]))
+                    if nm <> "" and out.Count() < 6 then
+                        dupB2 = false
+                        for each ex in out
+                            if LCase(ex) = LCase(nm) then dupB2 = true
+                        end for
+                        if not dupB2 then out.Push(nm)
+                    end if
+                end if
+            end if
+        end for
+    end if
+
+    return out
+end function
+
+function mergeBroadcastLists(primaryList as Object, secondaryList as Object) as Object
+    out = []
+    if type(primaryList) = "roArray" then
+        for each p in primaryList
+            if p <> "" and out.Count() < 6 then
+                dupP = false
+                for each ex in out
+                    if LCase(ex) = LCase(p) then dupP = true
+                end for
+                if not dupP then out.Push(p)
+            end if
+        end for
+    end if
+    if type(secondaryList) = "roArray" then
+        for each s in secondaryList
+            if s <> "" and out.Count() < 6 then
+                dupS = false
+                for each ex in out
+                    if LCase(ex) = LCase(s) then dupS = true
+                end for
+                if not dupS then out.Push(s)
+            end if
+        end for
+    end if
+    return out
+end function
+
+function joinBroadcastNames(bList as Object, maxItems = 3 as Integer) as String
+    if type(bList) <> "roArray" or bList.Count() = 0 then return ""
+    lim = bList.Count()
+    if lim > maxItems then lim = maxItems
+    res = ""
+    for i = 0 to lim - 1
+        if i > 0 then res = res + ", "
+        res = res + bList[i]
+    end for
+    return res
+end function
+
+function formatTwoDigits(numVal as Integer) as String
+    s = numVal.ToStr().Trim()
+    if Len(s) = 1 then return "0" + s
+    return s
+end function
+
+function formatDateYMD(dtObj as Object) as String
+    return dtObj.GetYear().ToStr().Trim() + "-" + formatTwoDigits(dtObj.GetMonth()) + "-" + formatTwoDigits(dtObj.GetDayOfMonth())
+end function
+
+function formatDateDMY(dtObj as Object) as String
+    return formatTwoDigits(dtObj.GetDayOfMonth()) + "/" + formatTwoDigits(dtObj.GetMonth())
+end function
+
+function parseEspnIsoToBrt(isoRaw as String) as Dynamic
+    if isoRaw = invalid or isoRaw.Trim() = "" then return invalid
+    cleanIso = isoRaw.Trim()
+    if Len(cleanIso) = 17 and Right(cleanIso, 1) = "Z" then
+        cleanIso = Left(cleanIso, 16) + ":00Z"
+    else if Len(cleanIso) = 16 then
+        cleanIso = cleanIso + ":00Z"
+    end if
+
+    dtUtc = CreateObject("roDateTime")
+    dtUtc.FromISO8601String(cleanIso)
+    secUtc = dtUtc.AsSeconds()
+    if secUtc <= 0 then return invalid
+
+    dtBrt = CreateObject("roDateTime")
+    dtBrt.FromSeconds(secUtc - 10800)
+    return {
+        ymd: formatDateYMD(dtBrt),
+        dmy: formatDateDMY(dtBrt),
+        hhmm: formatTwoDigits(dtBrt.GetHours()) + ":" + formatTwoDigits(dtBrt.GetMinutes()),
+        epochSec: secUtc
+    }
+end function
+
+function translateF1SessionPt(rawName as String) as String
+    low = LCase(rawName.Trim())
+    if Instr(1, low, "sprint shootout") > 0 or Instr(1, low, "sprint qualifying") > 0 or low = "sq" then
+        return "Classificação Sprint"
+    else if Instr(1, low, "sprint") > 0 then
+        return "Corrida Sprint"
+    else if Instr(1, low, "practice 1") > 0 or low = "fp1" then
+        return "Treino Livre 1"
+    else if Instr(1, low, "practice 2") > 0 or low = "fp2" then
+        return "Treino Livre 2"
+    else if Instr(1, low, "practice 3") > 0 or low = "fp3" then
+        return "Treino Livre 3"
+    else if Instr(1, low, "practice") > 0 then
+        return "Treino Livre"
+    else if Instr(1, low, "qualifying") > 0 or low = "qual" then
+        return "Classificação"
+    else if Instr(1, low, "race") > 0 then
+        return "Corrida"
+    end if
+    return stripNonLatin1(rawName)
+end function
+
+function translateEspnStatusPt(rawDetail as String, stateCode as String) as String
+    low = LCase(rawDetail.Trim())
+    if stateCode = "post" or Instr(1, low, "ft") = 1 or Instr(1, low, "final") > 0 then
+        return "Encerrado"
+    else if Instr(1, low, "halftime") > 0 or low = "ht" then
+        return "Intervalo"
+    else if Instr(1, low, "postponed") > 0 then
+        return "Adiado"
+    else if Instr(1, low, "canceled") > 0 or Instr(1, low, "cancelled") > 0 then
+        return "Cancelado"
+    else if stateCode = "in" then
+        if rawDetail <> "" then return "AO VIVO · " + stripNonLatin1(rawDetail)
+        return "AO VIVO"
+    end if
+    return stripNonLatin1(rawDetail)
+end function
+
+function getSportPosterUri(sportKey as String) as String
+    if sportKey = "futebol" then return "pkg:/images/sport_futebol.png"
+    if sportKey = "nba" then return "pkg:/images/sport_nba.png"
+    if sportKey = "ufc" then return "pkg:/images/sport_ufc.png"
+    if sportKey = "f1" then return "pkg:/images/sport_f1.png"
+    if sportKey = "tenis" then return "pkg:/images/sport_tenis.png"
+    if sportKey = "nfl" then return "pkg:/images/sport_nfl.png"
+    return "pkg:/images/sport_futebol.png"
+end function
+
+function doLoadSportsToday() as Object
+    dtNow = CreateObject("roDateTime")
+    dtBrtNow = CreateObject("roDateTime")
+    dtBrtNow.FromSeconds(dtNow.AsSeconds() - 10800)
+    todayYmd = formatDateYMD(dtBrtNow)
+    todayDmy = formatDateDMY(dtBrtNow)
+
+    ' Fetch real Brazilian football schedule & broadcasters from FutebolnaTV (same source as BestCine APK v1.1.19!)
+    fnMap = fetchFutebolNaTvMap(todayYmd)
+
+    feeds = [
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Brasileirão A", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/bra.1/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Brasileirão B", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/bra.2/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Libertadores", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/conmebol.libertadores/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Champions", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Premier League", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "La Liga", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard" },
+        { sportKey: "futebol", sportLabel: "Futebol", league: "Serie A", url: "https://site.api.espn.com/apis/site/v2/sports/soccer/ita.1/scoreboard" },
+        { sportKey: "nba", sportLabel: "NBA", league: "NBA", url: "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard" },
+        { sportKey: "nba", sportLabel: "NBA", league: "WNBA", url: "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/scoreboard" },
+        { sportKey: "ufc", sportLabel: "UFC / MMA", league: "UFC", url: "https://site.api.espn.com/apis/site/v2/sports/mma/ufc/scoreboard" },
+        { sportKey: "f1", sportLabel: "Fórmula 1", league: "Fórmula 1", url: "https://site.api.espn.com/apis/site/v2/sports/racing/f1/scoreboard" },
+        { sportKey: "tenis", sportLabel: "Tênis", league: "ATP", url: "https://site.api.espn.com/apis/site/v2/sports/tennis/atp/scoreboard" },
+        { sportKey: "tenis", sportLabel: "Tênis", league: "WTA", url: "https://site.api.espn.com/apis/site/v2/sports/tennis/wta/scoreboard" },
+        { sportKey: "nfl", sportLabel: "Futebol Am.", league: "NFL", url: "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard" }
+    ]
+
+    eventsOut = []
+    okCount = 0
+    failCount = 0
+    lastErrMsg = ""
+
+    for each feed in feeds
+        resp = httpGetSigned(feed.url, "", 6500)
+        if resp.code >= 200 and resp.code < 300 and resp.body <> "" then
+            okCount = okCount + 1
+            parsed = ParseJson(resp.body)
+            if type(parsed) = "roAssociativeArray" and type(parsed.events) = "roArray" then
+                parseEspnEventsInto(parsed.events, feed, todayYmd, fnMap, eventsOut)
+            end if
+        else
+            failCount = failCount + 1
+            if lastErrMsg = "" then
+                rTxt = ""
+                if resp.reason <> invalid then rTxt = resp.reason
+                lastErrMsg = BestCine_ClassifyHttpError(resp.code, rTxt)
+            end if
+        end if
+    end for
+
+    ' Also add any today/live FutebolnaTV match NOT already in ESPN (e.g. Copa do Brasil, Estaduais, Sul-Americana)
+    fnExtraCount = 0
+    for each fnRow in fnMap
+        if not fnRow.matchedToEspn and fnRow.channels.Count() > 0 and fnExtraCount < 25 then
+            if fnRow.statusCode = "in" or fnRow.ymd = todayYmd then
+                isLiveFn = (fnRow.statusCode = "in")
+                bStr = joinBroadcastNames(fnRow.channels, 3)
+                subFn = "Futebol"
+                if isLiveFn then
+                    subFn = "AO VIVO · Futebol"
+                else if fnRow.statusCode = "post" then
+                    subFn = "Encerrado · Futebol"
+                else if fnRow.hhmm <> "" then
+                    subFn = fnRow.hhmm + " BRT · Futebol"
+                end if
+                if fnRow.channels.Count() > 0 then subFn = subFn + " · " + fnRow.channels[0]
+                eventsOut.Push({
+                    id: "sport:fntv:" + fnExtraCount.ToStr().Trim(),
+                    title: fnRow.teamsRaw,
+                    subtitle: subFn,
+                    category: "Futebol",
+                    sportKey: "futebol",
+                    sportLabel: "Futebol",
+                    league: "Futebol",
+                    mediaType: "sport",
+                    poster: "pkg:/images/sport_futebol.png",
+                    backdrop: "pkg:/images/login_fundo.jpg",
+                    description: fnRow.teamsRaw + " (" + subFn + ")",
+                    isLive: isLiveFn,
+                    statusCode: fnRow.statusCode,
+                    broadcastChannels: fnRow.channels,
+                    broadcastStr: bStr,
+                    sortEpoch: fnRow.epochSec
+                })
+                fnExtraCount = fnExtraCount + 1
+                okCount = okCount + 1
+            end if
+        end if
+    end for
+
+    ' STRICT 3-TIER ORDERING:
+    '   1. AO VIVO (top)
+    '   2. A ACONTECER HOJE (upper list, soonest first)
+    '   3. FINALIZADOS / ENCERRADOS (always at the bottom!)
+    sortedLive = []
+    sortedUpcoming = []
+    sortedFinished = []
+    for each evItem in eventsOut
+        stCode = ""
+        if evItem.statusCode <> invalid then stCode = evItem.statusCode
+        if evItem.isLive = true or stCode = "in" then
+            sortedLive.Push(evItem)
+        else if stCode = "post" then
+            sortedFinished.Push(evItem)
+        else
+            sortedUpcoming.Push(evItem)
+        end if
+    end for
+    sortSportsByTime(sortedLive)
+    sortSportsByTime(sortedUpcoming)
+    sortSportsByTime(sortedFinished)
+
+    finalList = []
+    for each lv in sortedLive : finalList.Push(lv) : end for
+    for each up in sortedUpcoming : finalList.Push(up) : end for
+    for each fn in sortedFinished : finalList.Push(fn) : end for
+
+    counts = {
+        todos: finalList.Count(),
+        futebol: 0,
+        nba: 0,
+        ufc: 0,
+        f1: 0,
+        tenis: 0,
+        nfl: 0
+    }
+    for each itemEv in finalList
+        sk = itemEv.sportKey
+        if counts.DoesExist(sk) then
+            counts[sk] = counts[sk] + 1
+        end if
+    end for
+
+    errOut = ""
+    if okCount = 0 and failCount > 0 then
+        errOut = BestCine_MaskTokens("Falha ao carregar agenda esportiva: " + lastErrMsg)
+    end if
+
+    return {
+        ok: (okCount > 0),
+        todayDmy: todayDmy,
+        events: finalList,
+        counts: counts,
+        errorMsg: errOut
+    }
+end function
+
+sub sortSportsByTime(arr as Object)
+    n = arr.Count()
+    if n <= 1 then return
+    for i = 0 to n - 2
+        for j = 0 to n - 2 - i
+            tA = 0
+            tB = 0
+            if arr[j].sortEpoch <> invalid then tA = arr[j].sortEpoch
+            if arr[j + 1].sortEpoch <> invalid then tB = arr[j + 1].sortEpoch
+            if tA > tB then
+                tmp = arr[j]
+                arr[j] = arr[j + 1]
+                arr[j + 1] = tmp
+            end if
+        end for
+    end for
+end sub
+
+sub parseEspnEventsInto(rawEvents as Object, feed as Object, todayYmd as String, fnMap as Object, outList as Object)
+    sportKey = feed.sportKey
+    posterUri = getSportPosterUri(sportKey)
+
+    for each ev in rawEvents
+        if type(ev) = "roAssociativeArray" then
+            evId = getStrField(ev, ["id"])
+            evName = stripNonLatin1(getStrField(ev, ["name", "shortName"]))
+
+            ' 1. Formula 1: iterate each session inside ev.competitions (Practice, Qualifying, Sprint, Race)
+            if sportKey = "f1" then
+                if type(ev.competitions) = "roArray" then
+                    for each comp in ev.competitions
+                        if type(comp) = "roAssociativeArray" then
+                            cDate = getStrField(comp, ["date"])
+                            if cDate = "" then cDate = getStrField(ev, ["date"])
+                            brt = parseEspnIsoToBrt(cDate)
+                            stState = "pre"
+                            stDetail = ""
+                            if type(comp.status) = "roAssociativeArray" and type(comp.status.type) = "roAssociativeArray" then
+                                s2 = LCase(getStrField(comp.status.type, ["state"]))
+                                if s2 <> "" then stState = s2
+                                stDetail = getStrField(comp.status.type, ["shortDetail", "description"])
+                            end if
+                            isLiveEv = (stState = "in")
+                            if isLiveEv or (brt <> invalid and brt.ymd = todayYmd) then
+                                sessRaw = ""
+                                if type(comp.type) = "roAssociativeArray" then
+                                    sessRaw = getStrField(comp.type, ["text", "abbreviation"])
+                                end if
+                                sessPt = translateF1SessionPt(sessRaw)
+                                if sessPt = "" then sessPt = "Sessão F1"
+                                bChs = extractEspnBroadcasts(comp)
+                                bStr = joinBroadcastNames(bChs, 3)
+                                cardTitle = sessPt + " · " + evName
+                                subLine = "Fórmula 1"
+                                if isLiveEv then
+                                    subLine = "AO VIVO · Fórmula 1"
+                                else if stState = "post" then
+                                    subLine = "Encerrado · Fórmula 1"
+                                else if brt <> invalid then
+                                    subLine = brt.hhmm + " BRT · Fórmula 1"
+                                end if
+                                if bChs.Count() > 0 then subLine = subLine + " · " + bChs[0]
+                                epSec = 0
+                                if brt <> invalid then epSec = brt.epochSec
+                                outList.Push({
+                                    id: "sport:f1:" + evId + ":" + sessPt,
+                                    title: cardTitle,
+                                    subtitle: subLine,
+                                    category: "Fórmula 1",
+                                    sportKey: "f1",
+                                    sportLabel: "Fórmula 1",
+                                    league: "Fórmula 1",
+                                    mediaType: "sport",
+                                    poster: posterUri,
+                                    backdrop: "pkg:/images/login_fundo.jpg",
+                                    description: cardTitle + " (" + subLine + ")",
+                                    isLive: isLiveEv,
+                                    statusCode: stState,
+                                    broadcastChannels: bChs,
+                                    broadcastStr: bStr,
+                                    sortEpoch: epSec
+                                })
+                            end if
+                        end if
+                    end for
+                end if
+
+            ' 2. Tennis (ATP / WTA)
+            else if sportKey = "tenis" then
+                tComps = []
+                if type(ev.groupings) = "roArray" then
+                    for each grp in ev.groupings
+                        if type(grp) = "roAssociativeArray" and type(grp.competitions) = "roArray" then
+                            for each tc in grp.competitions
+                                if tComps.Count() < 16 then tComps.Push(tc)
+                            end for
+                        end if
+                    end for
+                else if type(ev.competitions) = "roArray" then
+                    for each tc in ev.competitions
+                        if tComps.Count() < 16 then tComps.Push(tc)
+                    end for
+                end if
+                for each comp in tComps
+                    if type(comp) = "roAssociativeArray" then
+                        cDate = getStrField(comp, ["date"])
+                        if cDate = "" then cDate = getStrField(ev, ["date"])
+                        brt = parseEspnIsoToBrt(cDate)
+                        stState = "pre"
+                        stDetail = ""
+                        if type(comp.status) = "roAssociativeArray" and type(comp.status.type) = "roAssociativeArray" then
+                            s2 = LCase(getStrField(comp.status.type, ["state"]))
+                            if s2 <> "" then stState = s2
+                            stDetail = getStrField(comp.status.type, ["shortDetail", "description"])
+                        end if
+                        isLiveEv = (stState = "in")
+                        if isLiveEv or (brt <> invalid and brt.ymd = todayYmd) then
+                            bChs = extractEspnBroadcasts(comp)
+                            bStr = joinBroadcastNames(bChs, 3)
+                            matchTitle = buildAthletesMatchTitle(comp, evName)
+                            subLine = feed.league
+                            if isLiveEv then
+                                subLine = translateEspnStatusPt(stDetail, stState) + " · " + feed.league
+                            else if stState = "post" then
+                                subLine = "Encerrado · " + feed.league
+                            else if brt <> invalid then
+                                subLine = brt.hhmm + " BRT · " + feed.league
+                            end if
+                            if bChs.Count() > 0 then subLine = subLine + " · " + bChs[0]
+                            epSec = 0
+                            if brt <> invalid then epSec = brt.epochSec
+                            outList.Push({
+                                id: "sport:tenis:" + evId + ":" + outList.Count().ToStr().Trim(),
+                                title: matchTitle,
+                                subtitle: subLine,
+                                category: "Tênis",
+                                sportKey: "tenis",
+                                sportLabel: "Tênis",
+                                league: feed.league,
+                                mediaType: "sport",
+                                poster: posterUri,
+                                backdrop: "pkg:/images/login_fundo.jpg",
+                                description: evName + " · " + matchTitle,
+                                isLive: isLiveEv,
+                                statusCode: stState,
+                                broadcastChannels: bChs,
+                                broadcastStr: bStr,
+                                sortEpoch: epSec
+                            })
+                        end if
+                    end if
+                end for
+
+            ' 3. UFC / MMA
+            else if sportKey = "ufc" then
+                evDate = getStrField(ev, ["date"])
+                brt = parseEspnIsoToBrt(evDate)
+                stState = "pre"
+                stDetail = ""
+                if type(ev.status) = "roAssociativeArray" and type(ev.status.type) = "roAssociativeArray" then
+                    s2 = LCase(getStrField(ev.status.type, ["state"]))
+                    if s2 <> "" then stState = s2
+                    stDetail = getStrField(ev.status.type, ["shortDetail", "description"])
+                end if
+                isLiveEv = (stState = "in")
+                if isLiveEv or (brt <> invalid and brt.ymd = todayYmd) then
+                    addedFights = 0
+                    if type(ev.competitions) = "roArray" and ev.competitions.Count() > 0 then
+                        totalF = ev.competitions.Count()
+                        idxF = totalF - 1
+                        while idxF >= 0 and addedFights < 5
+                            fComp = ev.competitions[idxF]
+                            if type(fComp) = "roAssociativeArray" then
+                                fState = stState
+                                fDetail = stDetail
+                                if type(fComp.status) = "roAssociativeArray" and type(fComp.status.type) = "roAssociativeArray" then
+                                    fs2 = LCase(getStrField(fComp.status.type, ["state"]))
+                                    if fs2 <> "" then fState = fs2
+                                    fd2 = getStrField(fComp.status.type, ["shortDetail", "description"])
+                                    if fd2 <> "" then fDetail = fd2
+                                end if
+                                fLive = (fState = "in")
+                                bChs = extractEspnBroadcasts(fComp)
+                                bStr = joinBroadcastNames(bChs, 3)
+                                fTitle = buildAthletesMatchTitle(fComp, evName)
+                                fSub = "UFC / MMA"
+                                if fLive then
+                                    fSub = "AO VIVO · UFC"
+                                else if fState = "post" then
+                                    fSub = "Encerrado · UFC"
+                                else if brt <> invalid then
+                                    fSub = brt.hhmm + " BRT · UFC"
+                                end if
+                                if bChs.Count() > 0 then fSub = fSub + " · " + bChs[0]
+                                epSec = 0
+                                if brt <> invalid then epSec = brt.epochSec
+                                outList.Push({
+                                    id: "sport:ufc:" + evId + ":" + idxF.ToStr().Trim(),
+                                    title: fTitle,
+                                    subtitle: fSub,
+                                    category: "UFC / MMA",
+                                    sportKey: "ufc",
+                                    sportLabel: "UFC / MMA",
+                                    league: "UFC",
+                                    mediaType: "sport",
+                                    poster: posterUri,
+                                    backdrop: "pkg:/images/login_fundo.jpg",
+                                    description: evName + " · " + fTitle,
+                                    isLive: fLive,
+                                    statusCode: fState,
+                                    broadcastChannels: bChs,
+                                    broadcastStr: bStr,
+                                    sortEpoch: epSec
+                                })
+                                addedFights = addedFights + 1
+                            end if
+                            idxF = idxF - 1
+                        end while
+                    end if
+                    if addedFights = 0 then
+                        subU = "UFC / MMA"
+                        if isLiveEv then
+                            subU = "AO VIVO · UFC"
+                        else if stState = "post" then
+                            subU = "Encerrado · UFC"
+                        else if brt <> invalid then
+                            subU = brt.hhmm + " BRT · UFC"
+                        end if
+                        epSec = 0
+                        if brt <> invalid then epSec = brt.epochSec
+                        outList.Push({
+                            id: "sport:ufc:" + evId,
+                            title: evName,
+                            subtitle: subU,
+                            category: "UFC / MMA",
+                            sportKey: "ufc",
+                            sportLabel: "UFC / MMA",
+                            league: "UFC",
+                            mediaType: "sport",
+                            poster: posterUri,
+                            backdrop: "pkg:/images/login_fundo.jpg",
+                            description: evName,
+                            isLive: isLiveEv,
+                            statusCode: stState,
+                            broadcastChannels: [],
+                            broadcastStr: "",
+                            sortEpoch: epSec
+                        })
+                    end if
+                end if
+
+            ' 4. Standard Team Sports (Futebol, NBA, WNBA, NFL)
+            else
+                evDate = getStrField(ev, ["date"])
+                brt = parseEspnIsoToBrt(evDate)
+                stState = "pre"
+                stDetail = ""
+                if type(ev.status) = "roAssociativeArray" and type(ev.status.type) = "roAssociativeArray" then
+                    s2 = LCase(getStrField(ev.status.type, ["state"]))
+                    if s2 <> "" then stState = s2
+                    stDetail = getStrField(ev.status.type, ["shortDetail", "description"])
+                end if
+                isLiveEv = (stState = "in")
+
+                if isLiveEv or (brt <> invalid and brt.ymd = todayYmd) then
+                    homeName = ""
+                    awayName = ""
+                    homeScore = ""
+                    awayScore = ""
+                    espnBChs = []
+                    if type(ev.competitions) = "roArray" and ev.competitions.Count() > 0 then
+                        comp0 = ev.competitions[0]
+                        espnBChs = extractEspnBroadcasts(comp0)
+                        if type(comp0) = "roAssociativeArray" and type(comp0.competitors) = "roArray" then
+                            for each tm in comp0.competitors
+                                if type(tm) = "roAssociativeArray" then
+                                    ha = LCase(getStrField(tm, ["homeAway"]))
+                                    tName = ""
+                                    if type(tm.team) = "roAssociativeArray" then
+                                        tName = stripNonLatin1(getStrField(tm.team, ["shortDisplayName", "displayName", "abbreviation"]))
+                                    end if
+                                    sc = getStrField(tm, ["score"])
+                                    if ha = "home" then
+                                        homeName = tName
+                                        homeScore = sc
+                                    else
+                                        awayName = tName
+                                        awayScore = sc
+                                    end if
+                                end if
+                            end for
+                        end if
+                    end if
+
+                    ' Merge FutebolnaTV (real Brazilian broadcasters) + ESPN broadcasts
+                    bChs = espnBChs
+                    if sportKey = "futebol" then
+                        fnChs = findFutebolNaTvChannels(homeName, awayName, evName, fnMap)
+                        bChs = mergeBroadcastLists(fnChs, espnBChs)
+                    end if
+                    bStr = joinBroadcastNames(bChs, 3)
+
+                    cardTitle = evName
+                    if homeName <> "" and awayName <> "" then
+                        if isLiveEv or stState = "post" then
+                            if homeScore <> "" and awayScore <> "" then
+                                cardTitle = homeName + " " + homeScore + " x " + awayScore + " " + awayName
+                            else
+                                cardTitle = homeName + " x " + awayName
+                            end if
+                        else
+                            cardTitle = homeName + " x " + awayName
+                        end if
+                    end if
+
+                    subLine = feed.league
+                    if isLiveEv then
+                        subLine = translateEspnStatusPt(stDetail, stState) + " · " + feed.league
+                    else if stState = "post" then
+                        subLine = "Encerrado · " + feed.league
+                    else if brt <> invalid then
+                        subLine = brt.hhmm + " BRT · " + feed.league
+                    end if
+                    if bChs.Count() > 0 then subLine = subLine + " · " + bChs[0]
+
+                    epSec = 0
+                    if brt <> invalid then epSec = brt.epochSec
+
+                    outList.Push({
+                        id: "sport:" + sportKey + ":" + evId,
+                        title: cardTitle,
+                        subtitle: subLine,
+                        category: feed.sportLabel,
+                        sportKey: sportKey,
+                        sportLabel: feed.sportLabel,
+                        league: feed.league,
+                        mediaType: "sport",
+                        poster: posterUri,
+                        backdrop: "pkg:/images/login_fundo.jpg",
+                        description: cardTitle + " · " + feed.league + " (" + subLine + ")",
+                        isLive: isLiveEv,
+                        statusCode: stState,
+                        broadcastChannels: bChs,
+                        broadcastStr: bStr,
+                        sortEpoch: epSec
+                    })
+                end if
+            end if
+        end if
+    end for
+end sub
+
+function buildAthletesMatchTitle(compObj as Object, fallbackTitle as String) as String
+    if type(compObj) <> "roAssociativeArray" or type(compObj.competitors) <> "roArray" then
+        return fallbackTitle
+    end if
+    names = []
+    for each cp in compObj.competitors
+        if type(cp) = "roAssociativeArray" then
+            nm = ""
+            if type(cp.athlete) = "roAssociativeArray" then
+                nm = stripNonLatin1(getStrField(cp.athlete, ["shortName", "displayName"]))
+            else if type(cp.team) = "roAssociativeArray" then
+                nm = stripNonLatin1(getStrField(cp.team, ["shortDisplayName", "displayName"]))
+            end if
+            if nm <> "" then names.Push(nm)
+        end if
+    end for
+    if names.Count() >= 2 then
+        return names[0] + " vs " + names[1]
+    end if
+    return fallbackTitle
 end function
