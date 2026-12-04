@@ -1,9 +1,9 @@
 ' ============================================================================
-' BestCine TV v1.1.28 - Registry, Remote Config, Watch Progress, Add-ons & HMAC
+' BestCine TV v1.1.29 - Registry, Remote Config, Watch Progress, Add-ons & HMAC
 ' ============================================================================
 
 function BestCine_GetAppVersion() as String
-    return "v1.1.28"
+    return "v1.1.29"
 end function
 
 function BestCine_GetRemoteConfig() as Object
@@ -68,13 +68,13 @@ sub BestCine_SaveBaseUrl(url as String)
     sec.Flush()
 end sub
 
-' Updated to official APK v1.1.19 client_version
+' Updated to official APK v1.1.20 client_version
 function BestCine_GetClientVersion() as String
     cfg = BestCine_GetRemoteConfig()
     if cfg.client_version <> invalid and type(cfg.client_version) = "roString" and cfg.client_version.Trim() <> "" then
         return cfg.client_version.Trim()
     end if
-    return "1.1.19"
+    return "1.1.20"
 end function
 
 function BestCine_GetHmacKey() as String
@@ -160,7 +160,8 @@ sub BestCine_SignUrlIfNeeded(urlTransfer as Object, fullUrl as String, fallbackT
     tok = Left(afterSlash, nextSlash - 1)
 
     dt = CreateObject("roDateTime")
-    ts = dt.AsSeconds().ToStr().Trim()
+    adjSec = dt.AsSeconds() + BestCine_GetClockOffset()
+    ts = adjSec.ToStr().Trim()
 
     urlTransfer.AddHeader("X-BestCine-Client", "BestCine-TV/" + BestCine_GetClientVersion())
     urlTransfer.AddHeader("X-BestCine-Ts", ts)
@@ -508,6 +509,33 @@ end function
 ' ============================================================================
 ' CHANGELOG CARDS (REMOTE CONFIG OR BUILT-IN FALLBACK)
 ' ============================================================================
+function BestCine_ParseVersionParts(verStr as String) as Object
+    out = [0, 0, 0]
+    if verStr = invalid or verStr.Trim() = "" then return out
+    s = LCase(verStr.Trim())
+    if Left(s, 1) = "v" then s = Mid(s, 2)
+    dashIdx = Instr(1, s, "-")
+    if dashIdx > 1 then s = Left(s, dashIdx - 1)
+    parts = s.Split(".")
+    lim = parts.Count()
+    if lim > 3 then lim = 3
+    for i = 0 to lim - 1
+        out[i] = Int(Val(parts[i].Trim()))
+    end for
+    return out
+end function
+
+function BestCine_IsVersionNewer(remoteVer as String, currentVer as String) as Boolean
+    if remoteVer = invalid or remoteVer.Trim() = "" then return false
+    rParts = BestCine_ParseVersionParts(remoteVer)
+    cParts = BestCine_ParseVersionParts(currentVer)
+    for i = 0 to 2
+        if rParts[i] > cParts[i] then return true
+        if rParts[i] < cParts[i] then return false
+    end for
+    return false
+end function
+
 function BestCine_GetChangelogCards(cfg as Dynamic) as Object
     if type(cfg) = "roAssociativeArray" and type(cfg.changelog) = "roArray" and cfg.changelog.Count() > 0 then
         validCards = []
@@ -516,36 +544,205 @@ function BestCine_GetChangelogCards(cfg as Dynamic) as Object
                 validCards.Push(card)
             end if
         end for
-        if validCards.Count() > 0 then return validCards
+        if validCards.Count() > 0 then
+            topVer = validCards[0].version.ToStr()
+            if not BestCine_IsVersionNewer(BestCine_GetAppVersion(), topVer) then
+                return validCards
+            end if
+        end if
     end if
 
     return [
         {
-            version: "v1.1.28",
-            title: "Jogos de Hoje, Buscas Recentes & Novidades",
+            version: "v1.1.29",
+            title: "Player Estável, Nova Estrutura de Séries & Filtros Rápidos",
             items: [
-                "Nova aba Jogos de Hoje com Futebol, NBA, UFC / MMA, Fórmula 1 (sessões em português), Tênis e NFL no horário de Brasília.",
-                "Contagem por modalidade na barra de filtros, placar ao vivo e atalho direto para os canais esportivos do Guia TV.",
-                "Diagnóstico técnico claro em falhas na aba TV e Jogos (DNS, SSL, timeout ou HTTP) protegendo seu token pessoal.",
-                "Buscas recentes salvas na aba Busca (com suporte a busca por esporte/time) e novo modal de Novidades em cards.",
-                "Compatibilidade de assinatura atualizada para cliente BestCine-TV/1.1.19."
+                "Novo player com barra real de carregamento, sondagem automática de formato (MP4/HLS/MKV) e troca inteligente apenas quando o buffer trava.",
+                "Estrutura de Séries refeita com catálogos oficiais do BestCine (Destaques, Doramas, Animes, Crunchyroll, Discovery), barra de Temporadas ilimitadas e prévia de episódios.",
+                "Filtros rápidos persistentes de fontes (Automático Roku, Dublado, Legendado, 1080p ou 4K) em Ajustes e na Ficha Técnica.",
+                "Calibração automática de relógio via cabeçalho HTTP Date (evita erro 403), cliente BestCine-TV/1.1.20 e Jogos de Hoje ampliado para até 260 eventos.",
+                "Aviso: algumas séries utilizam fontes via Torrent/P2P, método não suportado pelo sistema da Roku TV (o player agora informa esse motivo no OSD)."
+            ]
+        },
+        {
+            version: "v1.1.28",
+            title: "Jogos de Hoje, Guia TV Organizado & Novidades",
+            items: [
+                "Aba Jogos de Hoje com Futebol, NBA, UFC / MMA, Fórmula 1, Tênis e NFL, ordenação inteligente e canais reais via FutebolnaTV e ESPN.",
+                "Guia TV priorizando categorias Canais | do BestCine, removendo abas genéricas e mantendo fontes extras no final da régua.",
+                "Buscas Recentes salvas na aba Busca e novo modal de Novidades em cards."
             ]
         },
         {
             version: "v1.1.27",
             title: "Ficha Técnica, Continuar Assistindo & Player Pro",
             items: [
-                "Ficha técnica completa para filmes e séries com nota IMDb/TMDB, elenco, direção e títulos similares.",
-                "Fileira Continuar Assistindo no topo da aba Início com retomada exata e selos 4K/HDR/Dolby Vision/Atmos.",
-                "Pular Abertura e Próximo Episódio automáticos (IntroDB/TheIntroDB), legendas OpenSubtitles (*) e add-ons extras de TV."
-            ]
-        },
-        {
-            version: "v1.1.26",
-            title: "Fontes Embutidas & Alerta de Versão",
-            items: [
-                "Fontes TrueType embutidas no pacote para compatibilidade total com Roku OS 15.3+ e carregamento mais leve."
+                "Ficha técnica completa com nota IMDb/TMDB, elenco, similares, Continuar Assistindo, Pular Abertura e legendas OpenSubtitles (*)."
             ]
         }
     ]
+end function
+
+' ============================================================================
+' AUTOMATIC CLOCK CALIBRATION VIA HTTP DATE HEADER (APK 1.1.20)
+' ============================================================================
+function BestCine_GetClockOffset() as Integer
+    sec = CreateObject("roRegistrySection", "BestCineClock")
+    if sec.Exists("offset_sec") then
+        return Int(Val(sec.Read("offset_sec").Trim()))
+    end if
+    return 0
+end function
+
+sub BestCine_SaveClockOffset(offsetVal as Integer)
+    sec = CreateObject("roRegistrySection", "BestCineClock")
+    curVal = 0
+    if sec.Exists("offset_sec") then curVal = Int(Val(sec.Read("offset_sec").Trim()))
+    if offsetVal = curVal then return
+    if offsetVal = 0 then
+        sec.Delete("offset_sec")
+    else
+        sec.Write("offset_sec", offsetVal.ToStr().Trim())
+    end if
+    sec.Flush()
+end sub
+
+function BestCine_ParseHttpDateEpoch(dateHdr as String) as Integer
+    if dateHdr = invalid or dateHdr.Trim() = "" then return 0
+    rawParts = dateHdr.Trim().Split(" ")
+    parts = []
+    for each rp in rawParts
+        t = rp.Trim()
+        if t <> "" then parts.Push(t)
+    end for
+    if parts.Count() < 5 then return 0
+
+    dayStr = parts[1]
+    if Len(dayStr) = 1 then dayStr = "0" + dayStr
+    monRaw = LCase(Left(parts[2], 3))
+    monNum = ""
+    if monRaw = "jan" then
+        monNum = "01"
+    else if monRaw = "feb" then
+        monNum = "02"
+    else if monRaw = "mar" then
+        monNum = "03"
+    else if monRaw = "apr" then
+        monNum = "04"
+    else if monRaw = "may" then
+        monNum = "05"
+    else if monRaw = "jun" then
+        monNum = "06"
+    else if monRaw = "jul" then
+        monNum = "07"
+    else if monRaw = "aug" then
+        monNum = "08"
+    else if monRaw = "sep" then
+        monNum = "09"
+    else if monRaw = "oct" then
+        monNum = "10"
+    else if monRaw = "nov" then
+        monNum = "11"
+    else if monRaw = "dec" then
+        monNum = "12"
+    end if
+    if monNum = "" then return 0
+
+    yrStr = parts[3]
+    hmsStr = parts[4]
+    if Len(yrStr) <> 4 or Len(hmsStr) < 8 then return 0
+
+    isoStr = yrStr + "-" + monNum + "-" + dayStr + "T" + Left(hmsStr, 8) + "Z"
+    dtSrv = CreateObject("roDateTime")
+    dtSrv.FromISO8601String(isoStr)
+    return dtSrv.AsSeconds()
+end function
+
+function BestCine_CalibrateClockFromHeaders(hdrs as Dynamic) as Boolean
+    if type(hdrs) <> "roAssociativeArray" then return false
+    dateStr = ""
+    for each hk in hdrs
+        if LCase(hk) = "date" then
+            hv = hdrs[hk]
+            if type(hv) = "roString" or type(hv) = "String" then
+                dateStr = hv.Trim()
+                exit for
+            end if
+        end if
+    end for
+    if dateStr = "" then return false
+
+    srvEpoch = BestCine_ParseHttpDateEpoch(dateStr)
+    if srvEpoch < 1700000000 then return false
+
+    dtLoc = CreateObject("roDateTime")
+    locEpoch = dtLoc.AsSeconds()
+    diffSec = srvEpoch - locEpoch
+    absDiff = diffSec
+    if absDiff < 0 then absDiff = -absDiff
+
+    oldOff = BestCine_GetClockOffset()
+    if absDiff >= 25 and absDiff < 315360000 then
+        delta = diffSec - oldOff
+        if delta < 0 then delta = -delta
+        if delta >= 15 then
+            BestCine_SaveClockOffset(diffSec)
+            return true
+        end if
+    else if absDiff < 15 and oldOff <> 0 then
+        BestCine_SaveClockOffset(0)
+        return true
+    end if
+    return false
+end function
+
+' ============================================================================
+' PERSISTENT QUICK SOURCE FILTERS (APK 1.1.20)
+' ============================================================================
+function BestCine_GetSourceFilter() as String
+    sec = CreateObject("roRegistrySection", "BestCinePrefs")
+    if sec.Exists("source_filter") then
+        mVal = LCase(sec.Read("source_filter").Trim())
+        if mVal = "auto" or mVal = "dublado" or mVal = "legendado" or mVal = "1080p" or mVal = "4k" then
+            return mVal
+        end if
+    end if
+    return "auto"
+end function
+
+sub BestCine_SaveSourceFilter(modeStr as String)
+    clean = LCase(modeStr.Trim())
+    if clean <> "auto" and clean <> "dublado" and clean <> "legendado" and clean <> "1080p" and clean <> "4k" then
+        clean = "auto"
+    end if
+    sec = CreateObject("roRegistrySection", "BestCinePrefs")
+    sec.Write("source_filter", clean)
+    sec.Flush()
+end sub
+
+function BestCine_GetSourceFilterLabel(modeStr as String) as String
+    mLow = LCase(modeStr.Trim())
+    if mLow = "dublado" then return "Dublado / PT-BR"
+    if mLow = "legendado" then return "Legendado"
+    if mLow = "1080p" then return "Preferir 1080p"
+    if mLow = "4k" then return "Preferir 4K"
+    return "Automático (Roku)"
+end function
+
+function BestCine_CycleSourceFilter() as String
+    curMode = BestCine_GetSourceFilter()
+    nxtMode = "auto"
+    if curMode = "auto" then
+        nxtMode = "dublado"
+    else if curMode = "dublado" then
+        nxtMode = "legendado"
+    else if curMode = "legendado" then
+        nxtMode = "1080p"
+    else if curMode = "1080p" then
+        nxtMode = "4k"
+    else
+        nxtMode = "auto"
+    end if
+    BestCine_SaveSourceFilter(nxtMode)
+    return nxtMode
 end function

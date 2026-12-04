@@ -640,42 +640,49 @@
 
                     <Group id="setBtn1" translation="[0, 56]">
                         <Rectangle id="setBg1" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt1" translation="[24, 9]" width="892" height="30" text="Novidades da Versão e Notas de Atualização" color="#DCE6FA">
+                        <Label id="setTxt1" translation="[24, 9]" width="892" height="30" text="Filtro Rápido de Fontes: Automático (Roku)" color="#93C5FD">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
                     <Group id="setBtn2" translation="[0, 112]">
                         <Rectangle id="setBg2" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt2" translation="[24, 9]" width="892" height="30" text="Editar URL do config.json remoto (GitHub)" color="#DCE6FA">
+                        <Label id="setTxt2" translation="[24, 9]" width="892" height="30" text="Novidades da Versão e Notas de Atualização" color="#DCE6FA">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
                     <Group id="setBtn3" translation="[0, 168]">
                         <Rectangle id="setBg3" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt3" translation="[24, 9]" width="892" height="30" text="Provedores Extras de TV (Add-ons manifest.json)" color="#DCE6FA">
+                        <Label id="setTxt3" translation="[24, 9]" width="892" height="30" text="Editar URL do config.json remoto (GitHub)" color="#DCE6FA">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
                     <Group id="setBtn4" translation="[0, 224]">
                         <Rectangle id="setBg4" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt4" translation="[24, 9]" width="892" height="30" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
+                        <Label id="setTxt4" translation="[24, 9]" width="892" height="30" text="Provedores Extras de TV (Add-ons manifest.json)" color="#DCE6FA">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
                     <Group id="setBtn5" translation="[0, 280]">
                         <Rectangle id="setBg5" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt5" translation="[24, 9]" width="892" height="30" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
+                        <Label id="setTxt5" translation="[24, 9]" width="892" height="30" text="Adicionar / Editar Lista M3U complementar" color="#DCE6FA">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
 
                     <Group id="setBtn6" translation="[0, 336]">
                         <Rectangle id="setBg6" width="940" height="48" color="#111D3E" />
-                        <Label id="setTxt6" translation="[24, 9]" width="892" height="30" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
+                        <Label id="setTxt6" translation="[24, 9]" width="892" height="30" text="Reconectar / Entrar novamente via QR Code" color="#DCE6FA">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
+                        </Label>
+                    </Group>
+
+                    <Group id="setBtn7" translation="[0, 392]">
+                        <Rectangle id="setBg7" width="940" height="48" color="#111D3E" />
+                        <Label id="setTxt7" translation="[24, 9]" width="892" height="30" text="Sair da conta BestCine (Desconectar TV)" color="#F87171">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
@@ -762,9 +769,15 @@
                         </Label>
                     </Group>
                     <Group id="detBtn2" translation="[604, 0]">
-                        <Rectangle id="detBg2" width="260" height="54" color="#131F42" />
-                        <Label id="detTxt2" width="260" height="54" horizAlign="center" vertAlign="center" text="+  Minha Lista" color="#DCE6FA" ellipsizeOnBoundary="true">
+                        <Rectangle id="detBg2" width="250" height="54" color="#131F42" />
+                        <Label id="detTxt2" width="250" height="54" horizAlign="center" vertAlign="center" text="+  Minha Lista" color="#DCE6FA" ellipsizeOnBoundary="true">
                             <Font role="font" uri="pkg:/fonts/Bold.ttf" size="19" />
+                        </Label>
+                    </Group>
+                    <Group id="detBtn3" translation="[874, 0]">
+                        <Rectangle id="detBg3" width="380" height="54" color="#131F42" />
+                        <Label id="detTxt3" translation="[12, 0]" width="356" height="54" horizAlign="center" vertAlign="center" text="Filtro: Automático (Roku)" color="#93C5FD" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="18" />
                         </Label>
                     </Group>
                 </Group>
@@ -788,27 +801,113 @@
             />
         </Group>
 
-        <!-- Series Episode Picker Overlay -->
+        <!-- Series Seasons & Episodes Picker Overlay (Rebuilt v1.1.29 - APK Architecture) -->
         <Group id="episodeOverlay" visible="false">
-            <Rectangle width="1920" height="1080" color="#080F22" opacity="0.93" />
-            <Group translation="[340, 110]">
-                <Rectangle width="1240" height="860" color="#1E2E5A" />
-                <Rectangle translation="[2, 2]" width="1236" height="856" color="#0B132B" />
-                <Label id="epHeaderLbl" translation="[40, 26]" width="1160" height="44" text="Selecione o Episódio" color="#FFFFFF" ellipsizeOnBoundary="true">
+            <Group id="epSeasonFocus" focusable="true" />
+            <Rectangle width="1920" height="1080" color="#050A18" opacity="0.95" />
+            <Group translation="[140, 72]">
+                <Rectangle width="1640" height="936" color="#1D63FF" />
+                <Rectangle translation="[2, 2]" width="1636" height="932" color="#0B132B" />
+
+                <!-- Header -->
+                <Label id="epHeaderLbl" translation="[44, 26]" width="1552" height="44" text="Temporadas e Episódios" color="#FFFFFF" ellipsizeOnBoundary="true">
                     <Font role="font" uri="pkg:/fonts/Bold.ttf" size="32" />
                 </Label>
-                <Label translation="[40, 76]" width="1160" height="26" text="Pressione OK para reproduzir ou Voltar para fechar" color="#8EA3CC">
-                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="19" />
+                <Label id="epSubHeaderLbl" translation="[44, 74]" width="1552" height="26" text="Esq/Dir: Temporada · Cima/Baixo: Navegar · OK: Assistir · Voltar: Fechar" color="#8EA3CC" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="18" />
                 </Label>
+
+                <!-- Season Selector Pills Bar (6 visible + arrows for unlimited seasons) -->
+                <Group id="epSeasonBar" translation="[44, 114]">
+                    <Label id="epSeasLeftArrow" translation="[0, 7]" width="32" height="36" horizAlign="center" vertAlign="center" text="&lt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="26" />
+                    </Label>
+                    <Group id="epSeasPill0" translation="[36, 0]" visible="false">
+                        <Rectangle id="epSeasBrd0" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg0" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt0" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="Temporada 1" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="epSeasPill1" translation="[284, 0]" visible="false">
+                        <Rectangle id="epSeasBrd1" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg1" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt1" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="epSeasPill2" translation="[532, 0]" visible="false">
+                        <Rectangle id="epSeasBrd2" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg2" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt2" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="epSeasPill3" translation="[780, 0]" visible="false">
+                        <Rectangle id="epSeasBrd3" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg3" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt3" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="epSeasPill4" translation="[1028, 0]" visible="false">
+                        <Rectangle id="epSeasBrd4" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg4" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt4" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Group id="epSeasPill5" translation="[1276, 0]" visible="false">
+                        <Rectangle id="epSeasBrd5" width="236" height="48" color="#FFFFFF" opacity="0.0" />
+                        <Rectangle id="epSeasBg5" translation="[2, 2]" width="232" height="44" color="#111D3E" />
+                        <Label id="epSeasTxt5" translation="[10, 8]" width="216" height="32" horizAlign="center" vertAlign="center" text="" color="#9CB0D9" ellipsizeOnBoundary="true">
+                            <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                        </Label>
+                    </Group>
+                    <Label id="epSeasRightArrow" translation="[1520, 7]" width="32" height="36" horizAlign="center" vertAlign="center" text="&gt;" color="#4B8BFF" visible="false">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="26" />
+                    </Label>
+                </Group>
+
+                <Rectangle translation="[44, 178]" width="1552" height="1" color="#1A284F" />
+
+                <!-- Left Column: Episodes List for Selected Season -->
                 <LabelList
                     id="episodeList"
-                    translation="[40, 122]"
-                    itemSize="[1160, 62]"
+                    translation="[44, 198]"
+                    itemSize="[820, 62]"
                     numRows="11"
                     color="#DCE6FA"
                     focusedColor="#FFFFFF"
                     focusBitmapBlendColor="#1D63FF"
                 />
+
+                <!-- Right Column: Episode Thumbnail & Synopsis Preview Card -->
+                <Group id="epPreviewBox" translation="[904, 198]">
+                    <Rectangle width="692" height="694" color="#1E2E5A" />
+                    <Rectangle translation="[2, 2]" width="688" height="690" color="#0E1730" />
+                    <Poster
+                        id="epPreviewThumb"
+                        translation="[20, 20]"
+                        width="652"
+                        height="366"
+                        loadWidth="652"
+                        loadHeight="366"
+                        uri="pkg:/images/login_fundo.jpg"
+                        loadingBitmapUri="pkg:/images/login_fundo.jpg"
+                        failedBitmapUri="pkg:/images/login_fundo.jpg"
+                        loadDisplayMode="scaleToZoom"
+                    />
+                    <Label id="epPreviewTitleLbl" translation="[22, 404]" width="648" height="38" text="Selecione um episódio" color="#FFFFFF" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="24" />
+                    </Label>
+                    <Label id="epPreviewMetaLbl" translation="[22, 446]" width="648" height="28" text="" color="#6DA2FF" ellipsizeOnBoundary="true">
+                        <Font role="font" uri="pkg:/fonts/Bold.ttf" size="17" />
+                    </Label>
+                    <Label id="epPreviewDescLbl" translation="[22, 484]" width="648" height="188" wrap="true" maxLines="7" text="" color="#C7D5F0">
+                        <Font role="font" uri="pkg:/fonts/Regular.ttf" size="17" />
+                    </Label>
+                </Group>
             </Group>
         </Group>
 
@@ -817,6 +916,23 @@
             <Group id="playerFocus" focusable="true" />
             <Rectangle width="1920" height="1080" color="#000000" />
             <Video id="videoPlayer" width="1920" height="1080" enableUI="false" enableTrickPlay="false" />
+
+            <!-- Centered Loading / Buffering Progress Card (v1.1.29) -->
+            <Group id="playerLoadingBox" translation="[560, 415]" visible="false">
+                <Rectangle width="800" height="176" color="#1D63FF" />
+                <Rectangle translation="[2, 2]" width="796" height="172" color="#0B132B" opacity="0.95" />
+                <Label id="playerLoadTitleLbl" translation="[34, 24]" width="732" height="36" horizAlign="center" text="Carregando vídeo..." color="#FFFFFF" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Bold.ttf" size="25" />
+                </Label>
+                <Label id="playerLoadSubLbl" translation="[34, 66]" width="732" height="28" horizAlign="center" text="Conectando ao servidor..." color="#93C5FD" ellipsizeOnBoundary="true">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="18" />
+                </Label>
+                <Rectangle translation="[60, 108]" width="680" height="12" color="#1A284F" />
+                <Rectangle id="playerLoadBarFill" translation="[60, 108]" width="48" height="12" color="#1D63FF" />
+                <Label id="playerLoadHintLbl" translation="[34, 132]" width="732" height="24" horizAlign="center" text="Filmes em alta qualidade podem levar alguns segundos · Esq/Dir troca fonte" color="#7E94BF">
+                    <Font role="font" uri="pkg:/fonts/Regular.ttf" size="15" />
+                </Label>
+            </Group>
 
             <!-- Floating Skip Intro Pill -->
             <Group id="skipPillGroup" translation="[1460, 765]" visible="false">
@@ -875,6 +991,7 @@
                 </Label>
             </Group>
             <Timer id="osdTimer" repeat="false" duration="6.0" />
+            <Timer id="playerWatchdogTimer" repeat="true" duration="2.0" />
         </Group>
 
         <!-- Auto-load debounce timer for Filmes / Séries category pills -->
@@ -905,7 +1022,7 @@
                     <Rectangle width="1408" height="264" color="#1E3A8A" />
                     <Rectangle translation="[2, 2]" width="1404" height="260" color="#101B38" />
                     <Rectangle translation="[24, 18]" width="110" height="30" color="#1D63FF" />
-                    <Label id="clVer0" translation="[24, 18]" width="110" height="30" horizAlign="center" vertAlign="center" text="v1.1.28" color="#FFFFFF">
+                    <Label id="clVer0" translation="[24, 18]" width="110" height="30" horizAlign="center" vertAlign="center" text="v1.1.29" color="#FFFFFF">
                         <Font role="font" uri="pkg:/fonts/Bold.ttf" size="16" />
                     </Label>
                     <Label id="clTitle0" translation="[150, 18]" width="1230" height="30" vertAlign="center" text="" color="#FFFFFF" ellipsizeOnBoundary="true">
@@ -921,7 +1038,7 @@
                     <Rectangle width="1408" height="190" color="#1E2E5A" />
                     <Rectangle translation="[2, 2]" width="1404" height="186" color="#0E1730" />
                     <Rectangle translation="[24, 16]" width="110" height="28" color="#16357A" />
-                    <Label id="clVer1" translation="[24, 16]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.27" color="#DCE6FA">
+                    <Label id="clVer1" translation="[24, 16]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.28" color="#DCE6FA">
                         <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
                     </Label>
                     <Label id="clTitle1" translation="[150, 16]" width="1230" height="28" vertAlign="center" text="" color="#DCE6FA" ellipsizeOnBoundary="true">
@@ -937,7 +1054,7 @@
                     <Rectangle width="1408" height="114" color="#1A284F" />
                     <Rectangle translation="[2, 2]" width="1404" height="110" color="#0D152C" />
                     <Rectangle translation="[24, 14]" width="110" height="28" color="#162952" />
-                    <Label id="clVer2" translation="[24, 14]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.26" color="#9CB0D9">
+                    <Label id="clVer2" translation="[24, 14]" width="110" height="28" horizAlign="center" vertAlign="center" text="v1.1.27" color="#9CB0D9">
                         <Font role="font" uri="pkg:/fonts/Bold.ttf" size="15" />
                     </Label>
                     <Label id="clTitle2" translation="[150, 14]" width="1230" height="28" vertAlign="center" text="" color="#B4C2E0" ellipsizeOnBoundary="true">

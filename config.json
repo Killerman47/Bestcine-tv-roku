@@ -1,7 +1,7 @@
 {
-  "app_version": "v1.1.28",
+  "app_version": "v1.1.29",
   "base_url": "https://bestcine.dpdns.org",
-  "client_version": "1.1.19",
+  "client_version": "1.1.20",
   "hmac_key": "5536ff631db93e9742a66b764c6fbe195e1b3ed02afd4420ae1432d7240cd164",
   "tmdb_key": "01926d2187b6a5d861eefc750e9df3e3",
   "m3u_url": "",
@@ -46,6 +46,26 @@
   ],
   "series_genres": [
     {
+      "id": "bc_bestcine_series",
+      "name": "BestCine"
+    },
+    {
+      "id": "bc_bestcine_dorama",
+      "name": "Doramas"
+    },
+    {
+      "id": "bc_bestcine_anime",
+      "name": "Animes"
+    },
+    {
+      "id": "bc_bestcine_plat_crunchyroll",
+      "name": "Crunchyroll"
+    },
+    {
+      "id": "bc_bestcine_plat_discovery",
+      "name": "Discovery"
+    },
+    {
       "id": "popular",
       "name": "Populares"
     },
@@ -89,14 +109,24 @@
   "extra_tv_addons": [],
   "changelog": [
     {
+      "version": "v1.1.29",
+      "title": "Player Estável, Nova Estrutura de Séries & Filtros Rápidos",
+      "items": [
+        "Novo player com barra real de carregamento, sondagem automática de formato (MP4/HLS/MKV) e troca inteligente apenas quando o buffer trava.",
+        "Estrutura de Séries refeita com catálogos oficiais do BestCine (Destaques, Doramas, Animes, Crunchyroll, Discovery), barra de Temporadas ilimitadas e prévia de episódios.",
+        "Filtros rápidos persistentes de fontes (Automático Roku, Dublado, Legendado, 1080p ou 4K) em Ajustes e na Ficha Técnica.",
+        "Calibração automática de relógio via cabeçalho HTTP Date (evita erro 403), cliente BestCine-TV/1.1.20 e Jogos de Hoje ampliado para até 260 eventos.",
+        "Aviso: algumas séries utilizam fontes via Torrent/P2P, método não suportado pelo sistema da Roku TV (o player agora informa esse motivo no OSD)."
+      ]
+    },
+    {
       "version": "v1.1.28",
       "title": "Jogos de Hoje, Guia TV Organizado & Novidades",
       "items": [
         "Nova aba Jogos de Hoje com Futebol, NBA, UFC / MMA, Fórmula 1 (sessões em português), Tênis e NFL no horário de Brasília.",
         "Ordenação inteligente (Ao Vivo primeiro, próximos jogos no topo e encerrados no fim) com canais reais via FutebolnaTV e ESPN.",
         "Guia TV priorizando categorias Canais | do BestCine, removendo abas genéricas e mantendo fontes extras no final da régua.",
-        "Diagnóstico técnico claro em falhas de TV e Jogos (DNS, SSL, timeout ou HTTP) protegendo seu token pessoal.",
-        "Buscas Recentes na aba Busca (incluindo jogos e times), novo modal de Novidades em cards e assinatura BestCine-TV/1.1.19."
+        "Buscas Recentes na aba Busca e novo modal de Novidades em cards."
       ]
     },
     {
@@ -106,13 +136,6 @@
         "Ficha técnica completa para filmes e séries com nota IMDb/TMDB, elenco, direção e títulos similares.",
         "Fileira Continuar Assistindo no topo da aba Início com retomada exata e selos 4K/HDR/Dolby Vision/Atmos.",
         "Pular Abertura e Próximo Episódio automáticos (IntroDB/TheIntroDB), legendas OpenSubtitles (*) e add-ons extras de TV."
-      ]
-    },
-    {
-      "version": "v1.1.26",
-      "title": "Fontes Embutidas & Alerta de Versão",
-      "items": [
-        "Fontes TrueType embutidas no pacote para compatibilidade total com Roku OS 15.3+ e carregamento mais leve."
       ]
     }
   ]

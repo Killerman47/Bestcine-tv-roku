@@ -9,6 +9,11 @@ sub init()
     m.osdSourceLbl = m.top.findNode("osdSourceLbl")
     m.osdSubLbl = m.top.findNode("osdSubLbl")
     m.osdTimer = m.top.findNode("osdTimer")
+    m.playerWatchdogTimer = m.top.findNode("playerWatchdogTimer")
+    m.playerLoadingBox = m.top.findNode("playerLoadingBox")
+    m.playerLoadTitleLbl = m.top.findNode("playerLoadTitleLbl")
+    m.playerLoadSubLbl = m.top.findNode("playerLoadSubLbl")
+    m.playerLoadBarFill = m.top.findNode("playerLoadBarFill")
     m.catDebounceTimer = m.top.findNode("catDebounceTimer")
 
     m.detailOverlay = m.top.findNode("detailOverlay")
@@ -37,8 +42,16 @@ sub init()
     m.heroBrandBadge = m.top.findNode("heroBrandBadge")
 
     m.episodeOverlay = m.top.findNode("episodeOverlay")
+    m.epSeasonFocus = m.top.findNode("epSeasonFocus")
     m.epHeaderLbl = m.top.findNode("epHeaderLbl")
+    m.epSubHeaderLbl = m.top.findNode("epSubHeaderLbl")
+    m.epSeasLeftArrow = m.top.findNode("epSeasLeftArrow")
+    m.epSeasRightArrow = m.top.findNode("epSeasRightArrow")
     m.episodeList = m.top.findNode("episodeList")
+    m.epPreviewThumb = m.top.findNode("epPreviewThumb")
+    m.epPreviewTitleLbl = m.top.findNode("epPreviewTitleLbl")
+    m.epPreviewMetaLbl = m.top.findNode("epPreviewMetaLbl")
+    m.epPreviewDescLbl = m.top.findNode("epPreviewDescLbl")
 
     m.sidebarFocus = m.top.findNode("sidebarFocus")
     m.heroFocus = m.top.findNode("heroFocus")
@@ -88,6 +101,7 @@ sub init()
     m.remoteNoticeLbl = m.top.findNode("remoteNoticeLbl")
     m.appVerLbl = m.top.findNode("appVerLbl")
     if m.appVerLbl <> invalid then m.appVerLbl.text = "BestCine " + BestCine_GetAppVersion()
+    refreshSourceFilterLabels()
     m.heroTitleLbl = m.top.findNode("heroTitleLbl")
     m.heroMetaLbl = m.top.findNode("heroMetaLbl")
     m.heroDescLbl = m.top.findNode("heroDescLbl")
@@ -127,11 +141,14 @@ sub init()
     m.searchGrid.ObserveField("itemSelected", "onSearchItemSelected")
     m.libraryGrid.ObserveField("itemSelected", "onLibraryItemSelected")
     m.episodeList.ObserveField("itemSelected", "onEpisodeSelected")
+    m.episodeList.ObserveField("itemFocused", "onEpisodeFocused")
 
     m.detailSimilarRow.ObserveField("rowItemSelected", "onDetailSimilarSelected")
     m.videoPlayer.ObserveField("state", "onVideoStateChanged")
     m.videoPlayer.ObserveField("position", "onVideoPositionChanged")
+    m.videoPlayer.ObserveField("bufferingStatus", "onVideoBufferingStatus")
     m.osdTimer.ObserveField("fire", "onOsdTimer")
+    m.playerWatchdogTimer.ObserveField("fire", "onPlayerWatchdogTimeout")
     m.catDebounceTimer.ObserveField("fire", "onCatDebounceFire")
 
     ' Tab indices: 0=Início, 1=Guia TV, 2=Jogos, 3=Filmes, 4=Séries, 5=Busca, 6=Biblioteca, 7=Ajustes
@@ -164,6 +181,11 @@ sub init()
     m.allMovies = []
 
     m.seriesGenres = [
+        { id: "bc_bestcine_series", name: "BestCine" },
+        { id: "bc_bestcine_dorama", name: "Doramas" },
+        { id: "bc_bestcine_anime", name: "Animes" },
+        { id: "bc_bestcine_plat_crunchyroll", name: "Crunchyroll" },
+        { id: "bc_bestcine_plat_discovery", name: "Discovery" },
         { id: "popular", name: "Populares" },
         { id: "on_the_air", name: "Lançamentos" },
         { id: "trending", name: "Em Alta" },
@@ -172,11 +194,10 @@ sub init()
         { id: "35", name: "Comédia" },
         { id: "80", name: "Crime" },
         { id: "10759", name: "Ação" },
-        { id: "16", name: "Animação" },
         { id: "10765", name: "Sci-Fi" }
     ]
     m.seriesGenreIdx = 0
-    m.seriesLoadedGenreId = "popular"
+    m.seriesLoadedGenreId = "bc_bestcine_series"
     m.seriesWinStart = 0
     m.allSeries = []
 
@@ -184,6 +205,14 @@ sub init()
     m.allRows = []
     m.filteredSearchItems = []
     m.currentEpisodes = []
+    m.epSeriesItem = invalid
+    m.epSeasonsList = []
+    m.epSeasonIdx = 0
+    m.epSeasonWinStart = 0
+    m.epFocusArea = "episodes"
+    m.epSeasonsCache = {}
+    m.epResolvedTmdbId = ""
+    m.epResolvedImdbId = ""
     m.currentStreams = []
     m.currentStreamIdx = 0
     m.currentHeroItem = invalid
@@ -208,6 +237,13 @@ sub init()
     m.availableSubtitles = []
     m.selectedSubIdx = -1
     m.isVideoPaused = false
+    m.streamHasPlayed = false
+    m.streamFailCount = 0
+    m.lastBufPct = -1
+    m.bufStallTicks = 0
+    m.loadElapsedTicks = 0
+    m.isSwitchingStream = false
+    m.currentFormatProbeIdx = 0
     m.returnToDetailOnEpClose = false
 
     ' v1.1.28: Multi-sport Jogos de Hoje state
@@ -359,6 +395,7 @@ sub clearChildFocuses()
     m.libraryGrid.SetFocus(false)
     m.detailSimilarRow.SetFocus(false)
     m.episodeList.SetFocus(false)
+    if m.epSeasonFocus <> invalid then m.epSeasonFocus.SetFocus(false)
     m.videoPlayer.SetFocus(false)
 end sub
 
@@ -1400,6 +1437,7 @@ sub openDetailsOverlay(it as Object)
     m.detTask.mediaType = it.mediaType
     m.detTask.mediaId = it.id
     if it.tmdbId <> invalid then m.detTask.tmdbId = it.tmdbId
+    if it.title <> invalid then m.detTask.searchQuery = it.title
     m.detTask.action = "load_details"
     m.detTask.ObserveField("result", "onDetailsLoaded")
     m.detTask.control = "RUN"
@@ -1412,6 +1450,24 @@ sub onDetailsLoaded()
         m.detailCastLbl.text = "Elenco: indisponível no momento"
         m.detailSimilarLbl.text = "Pressione OK em Assistir ou Voltar para retornar"
         return
+    end if
+
+    if res.tmdbId <> invalid and res.tmdbId <> "" then
+        m.detailItem.tmdbId = res.tmdbId
+    end if
+    if res.title <> invalid and res.title <> "" then
+        if m.detailItem.title = "" or Left(LCase(m.detailItem.title.Trim()), 2) = "tt" then
+            m.detailItem.title = res.title
+            m.detailTitleLbl.text = res.title
+        end if
+    end if
+    if res.poster <> invalid and res.poster <> "" and (m.detailItem.poster = "" or Instr(1, m.detailItem.poster, "fallback_") > 0) then
+        m.detailItem.poster = res.poster
+        m.detailPoster.uri = res.poster
+    end if
+    if res.backdrop <> invalid and res.backdrop <> "" and (m.detailItem.backdrop = "" or Instr(1, m.detailItem.backdrop, "login_fundo") > 0) then
+        m.detailItem.backdrop = res.backdrop
+        m.detailBackdrop.uri = res.backdrop
     end if
 
     if res.imdbId <> invalid and res.imdbId <> "" then
@@ -1480,12 +1536,15 @@ sub refreshDetailButtons()
     btn1Txt = m.top.findNode("detTxt1")
     btn2Grp = m.top.findNode("detBtn2")
     btn2Txt = m.top.findNode("detTxt2")
+    btn3Grp = m.top.findNode("detBtn3")
+    btn3Txt = m.top.findNode("detTxt3")
 
     if m.detailItem.mediaType = "series" then
         btn0Txt.text = "Ver Episódios"
         m.detailHasBtn1 = false
         btn1Grp.visible = false
         btn2Grp.translation = [312, 0]
+        if btn3Grp <> invalid then btn3Grp.translation = [584, 0]
     else
         if savedPos >= 15 then
             btn0Txt.text = "Continuar de " + BestCine_FormatTimeMMSS(savedPos)
@@ -1494,11 +1553,13 @@ sub refreshDetailButtons()
             btn1Grp.visible = true
             btn1Txt.text = "Recomeçar"
             btn2Grp.translation = [604, 0]
+            if btn3Grp <> invalid then btn3Grp.translation = [874, 0]
         else
             btn0Txt.text = "Assistir Agora"
             m.detailHasBtn1 = false
             btn1Grp.visible = false
             btn2Grp.translation = [312, 0]
+            if btn3Grp <> invalid then btn3Grp.translation = [584, 0]
         end if
     end if
 
@@ -1508,11 +1569,27 @@ sub refreshDetailButtons()
         btn2Txt.text = "+  Minha Lista"
     end if
 
+    if btn3Txt <> invalid then
+        btn3Txt.text = "Filtro: " + BestCine_GetSourceFilterLabel(BestCine_GetSourceFilter())
+    end if
+
     updateDetailButtonColors()
 end sub
 
+sub refreshSourceFilterLabels()
+    lbl = BestCine_GetSourceFilterLabel(BestCine_GetSourceFilter())
+    st1 = m.top.findNode("setTxt1")
+    if st1 <> invalid then
+        st1.text = "Filtro Rápido de Fontes: " + lbl + "  (OK alterna)"
+    end if
+    dt3 = m.top.findNode("detTxt3")
+    if dt3 <> invalid then
+        dt3.text = "Filtro: " + lbl
+    end if
+end sub
+
 sub updateDetailButtonColors()
-    for i = 0 to 2
+    for i = 0 to 3
         bg = m.top.findNode("detBg" + i.ToStr().Trim())
         if bg <> invalid then
             if m.detailFocusArea = "buttons" and i = m.detailBtnIdx then
@@ -1543,21 +1620,140 @@ sub closeDetailsOverlay()
 end sub
 
 sub openSeriesEpisodes(it as Object)
+    if it = invalid then return
     clearChildFocuses()
     m.returnToDetailOnEpClose = m.detailOverlay.visible
-    m.epHeaderLbl.text = it.title + " - Carregando episódios..."
+    m.epSeriesItem = it
+    m.epSeasonsList = []
+    m.epSeasonIdx = 0
+    m.epSeasonWinStart = 0
+    m.epFocusArea = "episodes"
+    m.epSeasonsCache = {}
+    m.epResolvedTmdbId = ""
+    m.epResolvedImdbId = ""
+    if it.tmdbId <> invalid then m.epResolvedTmdbId = it.tmdbId
+    if it.imdbId <> invalid then m.epResolvedImdbId = it.imdbId
+    m.currentEpisodes = []
+
+    m.epHeaderLbl.text = it.title + " · Carregando temporadas..."
+    m.epSubHeaderLbl.text = "Buscando temporadas e episódios oficiais no BestCine e TMDB..."
+    m.episodeList.content = CreateObject("roSGNode", "ContentNode")
+    m.epPreviewTitleLbl.text = it.title
+    m.epPreviewMetaLbl.text = "Carregando episódios..."
+    if it.description <> invalid then m.epPreviewDescLbl.text = it.description else m.epPreviewDescLbl.text = ""
+    if it.backdrop <> invalid and it.backdrop <> "" then
+        m.epPreviewThumb.uri = it.backdrop
+    else
+        m.epPreviewThumb.uri = "pkg:/images/login_fundo.jpg"
+    end if
+    renderEpisodeSeasonPills()
     m.episodeOverlay.visible = true
+    m.epSeasonFocus.SetFocus(true)
+
     m.epTask = CreateObject("roSGNode", "ApiTask")
     m.epTask.baseUrl = BestCine_GetBaseUrl()
     if m.session <> invalid then m.epTask.token = m.session.token
     m.epTask.streamId = it.id
     if it.tmdbId <> invalid then m.epTask.tmdbId = it.tmdbId
+    if it.imdbId <> invalid then m.epTask.imdbId = it.imdbId
+    if it.title <> invalid then m.epTask.searchQuery = it.title
     m.epTask.action = "load_episodes"
     m.epTask.ObserveField("result", "onEpisodesLoaded")
     m.epTask.control = "RUN"
 end sub
 
+sub renderEpisodeSeasonPills()
+    totalS = m.epSeasonsList.Count()
+    m.epSeasLeftArrow.visible = (m.epSeasonWinStart > 0)
+    m.epSeasRightArrow.visible = (m.epSeasonWinStart + 6 < totalS)
+
+    for slot = 0 to 5
+        idx = m.epSeasonWinStart + slot
+        pGrp = m.top.findNode("epSeasPill" + slot.ToStr().Trim())
+        pBrd = m.top.findNode("epSeasBrd" + slot.ToStr().Trim())
+        pBg = m.top.findNode("epSeasBg" + slot.ToStr().Trim())
+        pTxt = m.top.findNode("epSeasTxt" + slot.ToStr().Trim())
+        if pGrp <> invalid then
+            if idx < totalS then
+                pGrp.visible = true
+                pTxt.text = m.epSeasonsList[idx].label
+                if idx = m.epSeasonIdx then
+                    if m.epFocusArea = "seasons" then
+                        pBrd.opacity = 1.0
+                        pBg.color = "#1D63FF"
+                        pTxt.color = "#FFFFFF"
+                    else
+                        pBrd.opacity = 0.0
+                        pBg.color = "#16357A"
+                        pTxt.color = "#FFFFFF"
+                    end if
+                else
+                    pBrd.opacity = 0.0
+                    pBg.color = "#111D3E"
+                    pTxt.color = "#9CB0D9"
+                end if
+            else
+                pGrp.visible = false
+            end if
+        end if
+    end for
+end sub
+
+sub populateEpisodeListUI(epArr as Object, seasonNum as Integer)
+    m.currentEpisodes = epArr
+    sTitle = "Série"
+    if m.epSeriesItem <> invalid and m.epSeriesItem.title <> invalid then sTitle = m.epSeriesItem.title
+    m.epHeaderLbl.text = sTitle + " · Temporada " + seasonNum.ToStr().Trim() + " (" + epArr.Count().ToStr().Trim() + " eps)"
+    m.epSubHeaderLbl.text = "Cima/Esq: Trocar Temporada (" + m.epSeasonsList.Count().ToStr().Trim() + " disp.) · OK: Assistir · Voltar: Fechar"
+
+    root = CreateObject("roSGNode", "ContentNode")
+    for each ep in epArr
+        n = root.CreateChild("ContentNode")
+        epLabel = ep.title
+        if ep.listTitle <> invalid and ep.listTitle <> "" then epLabel = ep.listTitle
+        epSaved = BestCine_GetItemProgress(ep.id)
+        if epSaved >= 15 then
+            n.title = epLabel + "  [Continuar " + BestCine_FormatTimeMMSS(epSaved) + "]"
+        else
+            n.title = epLabel
+        end if
+    end for
+    m.episodeList.content = root
+    if epArr.Count() > 0 then
+        updateEpisodePreview(epArr[0])
+    end if
+end sub
+
+sub updateEpisodePreview(ep as Object)
+    if ep = invalid then return
+    m.epPreviewTitleLbl.text = ep.title
+    if ep.metaLine <> invalid and ep.metaLine <> "" then
+        m.epPreviewMetaLbl.text = ep.metaLine
+    else
+        m.epPreviewMetaLbl.text = ep.subtitle
+    end if
+    if ep.description <> invalid and ep.description <> "" then
+        m.epPreviewDescLbl.text = ep.description
+    else
+        m.epPreviewDescLbl.text = "Sem sinopse disponível para este episódio."
+    end if
+    if ep.backdrop <> invalid and ep.backdrop <> "" then
+        m.epPreviewThumb.uri = ep.backdrop
+    else
+        m.epPreviewThumb.uri = "pkg:/images/login_fundo.jpg"
+    end if
+end sub
+
+sub onEpisodeFocused()
+    if not m.episodeOverlay.visible then return
+    idx = m.episodeList.itemFocused
+    if idx >= 0 and idx < m.currentEpisodes.Count() then
+        updateEpisodePreview(m.currentEpisodes[idx])
+    end if
+end sub
+
 sub onEpisodesLoaded()
+    if not m.episodeOverlay.visible then return
     res = m.epTask.result
     if res = invalid or type(res.episodes) <> "roArray" then
         m.episodeOverlay.visible = false
@@ -1568,20 +1764,63 @@ sub onEpisodesLoaded()
         end if
         return
     end if
-    m.currentEpisodes = res.episodes
-    m.epHeaderLbl.text = "Episódios (" + m.currentEpisodes.Count().ToStr().Trim() + ")"
-    root = CreateObject("roSGNode", "ContentNode")
-    for each ep in m.currentEpisodes
-        n = root.CreateChild("ContentNode")
-        epSaved = BestCine_GetItemProgress(ep.id)
-        if epSaved >= 15 then
-            n.title = ep.title + "  [Continuar " + BestCine_FormatTimeMMSS(epSaved) + "]"
-        else
-            n.title = ep.title
-        end if
-    end for
-    m.episodeList.content = root
+
+    if res.tmdbId <> invalid and res.tmdbId <> "" then m.epResolvedTmdbId = res.tmdbId
+    if res.imdbId <> invalid and res.imdbId <> "" then m.epResolvedImdbId = res.imdbId
+    if type(res.seasons) = "roArray" and res.seasons.Count() > 0 then
+        m.epSeasonsList = res.seasons
+    else
+        m.epSeasonsList = [{ num: 1, label: "Temporada 1", epCount: res.episodes.Count() }]
+    end if
+    m.epSeasonIdx = 0
+    m.epSeasonWinStart = 0
+    sNumLoaded = 1
+    if res.seasonNum <> invalid and Int(res.seasonNum) > 0 then sNumLoaded = Int(res.seasonNum)
+    m.epSeasonsCache[sNumLoaded.ToStr().Trim()] = res.episodes
+
+    m.epFocusArea = "episodes"
+    renderEpisodeSeasonPills()
+    populateEpisodeListUI(res.episodes, sNumLoaded)
     m.episodeList.SetFocus(true)
+end sub
+
+sub loadSelectedSeasonEpisodes()
+    if m.epSeasonIdx < 0 or m.epSeasonIdx >= m.epSeasonsList.Count() then return
+    sObj = m.epSeasonsList[m.epSeasonIdx]
+    sNum = sObj.num
+    sKey = sNum.ToStr().Trim()
+
+    if m.epSeasonsCache.DoesExist(sKey) then
+        populateEpisodeListUI(m.epSeasonsCache[sKey], sNum)
+        return
+    end if
+
+    m.epSubHeaderLbl.text = "Carregando Temporada " + sKey + "..."
+    m.epSeasonTask = CreateObject("roSGNode", "ApiTask")
+    m.epSeasonTask.baseUrl = BestCine_GetBaseUrl()
+    if m.session <> invalid then m.epSeasonTask.token = m.session.token
+    if m.epSeriesItem <> invalid then
+        m.epSeasonTask.streamId = m.epSeriesItem.id
+        if m.epSeriesItem.title <> invalid then m.epSeasonTask.searchQuery = m.epSeriesItem.title
+    end if
+    m.epSeasonTask.tmdbId = m.epResolvedTmdbId
+    m.epSeasonTask.imdbId = m.epResolvedImdbId
+    m.epSeasonTask.seasonNum = sNum
+    m.epSeasonTask.action = "load_season_episodes"
+    m.epSeasonTask.ObserveField("result", "onSeasonEpisodesLoaded")
+    m.epSeasonTask.control = "RUN"
+end sub
+
+sub onSeasonEpisodesLoaded()
+    if not m.episodeOverlay.visible then return
+    res = m.epSeasonTask.result
+    if res = invalid or type(res.episodes) <> "roArray" then return
+    sNum = 1
+    if res.seasonNum <> invalid and Int(res.seasonNum) > 0 then sNum = Int(res.seasonNum)
+    m.epSeasonsCache[sNum.ToStr().Trim()] = res.episodes
+    if m.epSeasonIdx >= 0 and m.epSeasonIdx < m.epSeasonsList.Count() and m.epSeasonsList[m.epSeasonIdx].num = sNum then
+        populateEpisodeListUI(res.episodes, sNum)
+    end if
 end sub
 
 sub onEpisodeSelected()
@@ -1608,6 +1847,18 @@ sub playMediaItem(it as Object, forceRestart = false as Boolean)
     m.currentStreamIdx = 0
     m.isVideoPaused = false
     m.resumeApplied = false
+    m.streamHasPlayed = false
+    m.streamFailCount = 0
+    m.lastBufPct = -1
+    m.bufStallTicks = 0
+    m.loadElapsedTicks = 0
+    m.isSwitchingStream = false
+    m.currentFormatProbeIdx = 0
+    m.playerWatchdogTimer.control = "stop"
+    if it.mediaType <> "series" then
+        m.nextEpisodeItem = invalid
+        m.currentEpisodeIdx = -1
+    end if
     m.lastProgressSaveSec = -999
     m.introStart = -1
     m.introEnd = -1
@@ -1616,6 +1867,7 @@ sub playMediaItem(it as Object, forceRestart = false as Boolean)
     m.availableSubtitles = []
     m.selectedSubIdx = -1
 
+    m.playerLoadingBox.visible = false
     m.skipPillGroup.visible = false
     m.nextEpPillGroup.visible = false
     m.osdSubTrackLbl.text = ""
@@ -1642,6 +1894,10 @@ sub playMediaItem(it as Object, forceRestart = false as Boolean)
     else
         m.osdSourceLbl.text = "Buscando fontes assinadas no BestCine..."
     end if
+    m.playerLoadTitleLbl.text = it.title
+    m.playerLoadSubLbl.text = "Buscando servidores disponíveis..."
+    m.playerLoadBarFill.width = 68
+    m.playerLoadingBox.visible = true
     m.playerGroup.visible = true
     m.playerOsd.visible = true
     m.playerFocus.SetFocus(true)
@@ -1652,6 +1908,7 @@ sub playMediaItem(it as Object, forceRestart = false as Boolean)
     m.resTask.streamId = it.streamUrl
     if it.mediaType <> invalid then m.resTask.mediaType = it.mediaType
     if it.tmdbId <> invalid then m.resTask.tmdbId = it.tmdbId
+    if it.imdbId <> invalid then m.resTask.imdbId = it.imdbId
     m.resTask.action = "resolve_stream"
     m.resTask.ObserveField("result", "onStreamResolved")
     m.resTask.control = "RUN"
@@ -1682,9 +1939,6 @@ sub onPlayerExtrasLoaded()
 
     if type(res.subtitles) = "roArray" and res.subtitles.Count() > 0 then
         m.availableSubtitles = res.subtitles
-        if m.videoPlayer.content <> invalid then
-            m.videoPlayer.content.SubtitleTracks = m.availableSubtitles
-        end if
         m.osdSubTrackLbl.text = "Legendas: " + m.availableSubtitles.Count().ToStr().Trim() + " disp. (* ativa)"
     end if
 end sub
@@ -1699,6 +1953,7 @@ sub onStreamResolved()
     else
         errMsg = "Erro ao carregar transmissão."
         if res <> invalid and res.error <> invalid then errMsg = res.error
+        m.playerLoadingBox.visible = false
         m.osdSourceLbl.text = errMsg + " (Pressione Voltar para sair)"
         m.playerOsd.visible = true
     end if
@@ -1748,41 +2003,73 @@ sub updateOsdQualityBadges(streamName as String, streamUrl as String)
     end for
 end sub
 
-sub playCurrentStreamIndex()
+sub playCurrentStreamIndex(resetFormatProbe = true as Boolean)
     if not m.playerGroup.visible then return
     if m.currentStreamIdx < 0 or m.currentStreamIdx >= m.currentStreams.Count() then return
     st = m.currentStreams[m.currentStreamIdx]
 
+    if resetFormatProbe then
+        m.currentFormatProbeIdx = 0
+    end if
+
+    effFormat = st.format
+    if type(st.probeFormats) = "roArray" and m.currentFormatProbeIdx >= 0 and m.currentFormatProbeIdx < st.probeFormats.Count() then
+        effFormat = st.probeFormats[m.currentFormatProbeIdx]
+    end if
+    if effFormat = invalid or effFormat = "" then effFormat = "mp4"
+
+    m.playerWatchdogTimer.control = "stop"
+    m.streamHasPlayed = false
+    m.lastBufPct = -1
+    m.bufStallTicks = 0
+    m.loadElapsedTicks = 0
+
     vidContent = CreateObject("roSGNode", "ContentNode")
     vidContent.title = m.pendingPlayItem.title
     vidContent.url = st.url
-    vidContent.streamFormat = st.format
+    vidContent.streamFormat = effFormat
     vidContent.live = (m.pendingPlayItem.isLive = true)
     if type(st.headers) = "roArray" and st.headers.Count() > 0 then
         vidContent.HttpHeaders = st.headers
     end if
-    if m.pendingResumeSec >= 15 and m.pendingPlayItem.isLive <> true then
+    ' PlayStart is safest on HLS/DASH; for MP4/MKV we seek once playback actually starts
+    if m.pendingResumeSec >= 15 and m.pendingPlayItem.isLive <> true and (effFormat = "hls" or effFormat = "dash") then
         vidContent.PlayStart = m.pendingResumeSec
     end if
     if m.availableSubtitles.Count() > 0 then
         vidContent.SubtitleTracks = m.availableSubtitles
     end if
 
+    ' Guard against stale "finished"/"error" events emitted by control="stop" from previous stream
+    m.isSwitchingStream = true
     m.videoPlayer.control = "stop"
     m.videoPlayer.content = vidContent
     m.videoPlayer.control = "play"
+    m.isSwitchingStream = false
+
     m.isVideoPaused = false
     m.playerFocus.SetFocus(true)
+    m.playerWatchdogTimer.control = "start"
 
     updateOsdQualityBadges(st.name, st.url)
     m.osdTitleLbl.text = m.pendingPlayItem.title
-    srcTxt = "Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim() + ": " + st.name
+    srcTxt = "Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim() + " (" + UCase(effFormat) + "): " + st.name
+    if m.pendingPlayItem.isLive <> true then
+        fMode = BestCine_GetSourceFilter()
+        if fMode <> "auto" then
+            srcTxt = srcTxt + " [" + BestCine_GetSourceFilterLabel(fMode) + "]"
+        end if
+    end if
     if m.pendingResumeSec >= 15 and not m.resumeApplied then
         srcTxt = srcTxt + " · Retomando " + BestCine_FormatTimeMMSS(m.pendingResumeSec)
     end if
     m.osdSourceLbl.text = srcTxt
+    m.playerLoadTitleLbl.text = "Carregando (" + UCase(effFormat) + ") · Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim()
+    m.playerLoadSubLbl.text = st.name
+    m.playerLoadBarFill.width = 56
+    m.playerLoadingBox.visible = true
     m.playerOsd.visible = true
-    m.osdTimer.control = "start"
+    m.osdTimer.control = "stop"
 end sub
 
 sub cycleExternalSubtitle()
@@ -1851,35 +2138,192 @@ sub onVideoPositionChanged()
     m.nextEpPillGroup.visible = showNext
 end sub
 
-sub onVideoStateChanged()
+sub onVideoBufferingStatus()
     if not m.playerGroup.visible then return
+    bs = m.videoPlayer.bufferingStatus
+    if type(bs) <> "roAssociativeArray" then return
+    pct = 0
+    if bs.percentage <> invalid then pct = Int(Val(bs.percentage.ToStr()))
+    if pct < 0 then pct = 0
+    if pct > 100 then pct = 100
+
+    ' Any forward progress in buffering proves the high-quality stream IS loading -> reset stall counter!
+    if pct > m.lastBufPct then
+        m.lastBufPct = pct
+        m.bufStallTicks = 0
+    end if
+
+    if m.playerLoadingBox.visible or m.videoPlayer.state = "buffering" then
+        m.playerLoadingBox.visible = true
+        barW = Int((pct * 680) / 100)
+        if barW < 40 then barW = 40
+        if barW > 680 then barW = 680
+        m.playerLoadBarFill.width = barW
+        if pct > 0 then
+            m.playerLoadTitleLbl.text = "Carregando vídeo (" + pct.ToStr().Trim() + "%) · Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim()
+        else
+            m.playerLoadTitleLbl.text = "Conectando ao servidor · Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim()
+        end if
+    end if
+end sub
+
+sub onVideoStateChanged()
+    if not m.playerGroup.visible or m.isSwitchingStream then return
     st = m.videoPlayer.state
     if st = "playing" then
+        m.playerWatchdogTimer.control = "stop"
+        m.playerLoadingBox.visible = false
+        m.streamHasPlayed = true
+        m.streamFailCount = 0
+        m.bufStallTicks = 0
+        m.osdTimer.control = "start"
         if m.pendingResumeSec >= 15 and not m.resumeApplied and m.pendingPlayItem <> invalid and m.pendingPlayItem.isLive <> true then
             m.resumeApplied = true
             if Int(m.videoPlayer.position) < 5 then
                 m.videoPlayer.seek = m.pendingResumeSec
             end if
         end if
-    else if st = "finished" then
-        if m.pendingPlayItem <> invalid and m.pendingPlayItem.isLive <> true then
-            BestCine_RemoveProgress(m.pendingPlayItem.id)
+    else if st = "buffering" then
+        m.playerLoadingBox.visible = true
+        m.osdTimer.control = "stop"
+        if not m.streamHasPlayed then
+            m.playerWatchdogTimer.control = "start"
         end if
-        if m.nextEpisodeItem <> invalid then
-            playNextEpisodeNow()
+    else if st = "paused" then
+        m.playerWatchdogTimer.control = "stop"
+        m.playerLoadingBox.visible = false
+    else if st = "finished" then
+        m.playerWatchdogTimer.control = "stop"
+        m.playerLoadingBox.visible = false
+        curPosSec = Int(m.videoPlayer.position)
+        durSec = Int(m.videoPlayer.duration)
+        isLiveItem = (m.pendingPlayItem <> invalid and m.pendingPlayItem.isLive = true)
+        isPremature = (not m.streamHasPlayed) or (not isLiveItem and curPosSec < 15)
+        if not isPremature and not isLiveItem and durSec > 120 and curPosSec < (durSec - 30) then
+            ' Stream dropped unexpectedly mid-movie instead of reaching the actual end
+            isPremature = true
+        end if
+        if isPremature then
+            tryNextFallbackStream("Fonte interrompida ou incompatível", not m.streamHasPlayed)
         else
-            closePlayer()
+            if m.pendingPlayItem <> invalid and not isLiveItem then
+                BestCine_RemoveProgress(m.pendingPlayItem.id)
+            end if
+            if m.pendingPlayItem <> invalid and m.pendingPlayItem.mediaType = "series" and m.nextEpisodeItem <> invalid then
+                playNextEpisodeNow()
+            else
+                closePlayer()
+            end if
         end if
     else if st = "error" then
-        if m.currentStreamIdx + 1 < m.currentStreams.Count() then
-            m.currentStreamIdx = m.currentStreamIdx + 1
-            m.osdSourceLbl.text = "Tentando próxima fonte (" + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim() + ")..."
-            m.playerOsd.visible = true
-            playCurrentStreamIndex()
+        m.playerWatchdogTimer.control = "stop"
+        m.playerLoadingBox.visible = false
+        eCode = 0
+        if m.videoPlayer.errorCode <> invalid then eCode = Int(m.videoPlayer.errorCode)
+        eDetail = "Erro ao reproduzir servidor"
+        if eCode <> 0 then eDetail = "Erro player (" + eCode.ToStr().Trim() + ")"
+        tryNextFallbackStream(eDetail, not m.streamHasPlayed)
+    end if
+end sub
+
+sub onPlayerWatchdogTimeout()
+    if not m.playerGroup.visible then return
+    if m.streamHasPlayed then
+        m.playerWatchdogTimer.control = "stop"
+        return
+    end if
+    st = m.videoPlayer.state
+    if st = "playing" or st = "paused" then
+        m.playerWatchdogTimer.control = "stop"
+        m.playerLoadingBox.visible = false
+        return
+    end if
+
+    m.loadElapsedTicks = m.loadElapsedTicks + 1
+
+    ' Re-check bufferingStatus on every 2s heartbeat
+    bs = m.videoPlayer.bufferingStatus
+    curPct = m.lastBufPct
+    if type(bs) = "roAssociativeArray" and bs.percentage <> invalid then
+        pNow = Int(Val(bs.percentage.ToStr()))
+        if pNow > curPct then curPct = pNow
+    end if
+
+    if curPct > m.lastBufPct then
+        ' Still actively downloading high-quality video! Never abort while progressing.
+        m.lastBufPct = curPct
+        m.bufStallTicks = 0
+        barW = Int((curPct * 680) / 100)
+        if barW < 40 then barW = 40
+        if barW > 680 then barW = 680
+        m.playerLoadBarFill.width = barW
+        m.playerLoadTitleLbl.text = "Carregando vídeo (" + curPct.ToStr().Trim() + "%) · Fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + m.currentStreams.Count().ToStr().Trim()
+        return
+    end if
+
+    m.bufStallTicks = m.bufStallTicks + 1
+    elapsedSec = m.loadElapsedTicks * 2
+    stallSec = m.bufStallTicks * 2
+
+    isLiveItem = (m.pendingPlayItem <> invalid and m.pendingPlayItem.isLive = true)
+    ' Patient thresholds:
+    '   - Live TV: 16s without progress
+    '   - VOD 0% (no response yet): 24s without progress
+    '   - VOD >0% (already buffering heavy 1080p/4K file): 36s without progress!
+    maxStallSec = 24
+    if isLiveItem then
+        maxStallSec = 16
+    else if m.lastBufPct > 0 then
+        maxStallSec = 36
+    end if
+
+    if stallSec >= 10 and stallSec < maxStallSec then
+        if m.lastBufPct > 0 then
+            m.playerLoadTitleLbl.text = "Carregando vídeo em alta qualidade (" + m.lastBufPct.ToStr().Trim() + "%) · " + elapsedSec.ToStr().Trim() + "s"
         else
-            m.osdSourceLbl.text = "Falha na reprodução. Esq/Dir: outra fonte · Voltar: sair do player."
-            m.playerOsd.visible = true
+            m.playerLoadTitleLbl.text = "Aguardando resposta do servidor (" + elapsedSec.ToStr().Trim() + "s)..."
         end if
+    end if
+
+    if stallSec >= maxStallSec then
+        tryNextFallbackStream("Servidor não respondeu após " + elapsedSec.ToStr().Trim() + "s", false)
+    end if
+end sub
+
+sub tryNextFallbackStream(reasonTxt as String, allowFormatProbe = true as Boolean)
+    if not m.playerGroup.visible then return
+    m.playerWatchdogTimer.control = "stop"
+
+    ' Step 1: If the stream failed at 0s before playing, auto-probe next container format (mp4 -> hls -> mkv) on the SAME server!
+    if allowFormatProbe and m.currentStreamIdx >= 0 and m.currentStreamIdx < m.currentStreams.Count() then
+        curSt = m.currentStreams[m.currentStreamIdx]
+        if type(curSt.probeFormats) = "roArray" and (m.currentFormatProbeIdx + 1) < curSt.probeFormats.Count() then
+            m.currentFormatProbeIdx = m.currentFormatProbeIdx + 1
+            nxtFmt = curSt.probeFormats[m.currentFormatProbeIdx]
+            m.osdSourceLbl.text = "Testando formato " + UCase(nxtFmt) + " na fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "..."
+            m.playerOsd.visible = true
+            playCurrentStreamIndex(false)
+            return
+        end if
+    end if
+
+    ' Step 2: Advance to next server in list
+    m.streamFailCount = m.streamFailCount + 1
+    totalS = m.currentStreams.Count()
+    if totalS > 1 and m.streamFailCount < totalS then
+        m.currentStreamIdx = (m.currentStreamIdx + 1) mod totalS
+        m.osdSourceLbl.text = reasonTxt + " · Trocando para fonte " + (m.currentStreamIdx + 1).ToStr().Trim() + "/" + totalS.ToStr().Trim() + "..."
+        m.playerOsd.visible = true
+        playCurrentStreamIndex(true)
+    else
+        m.isSwitchingStream = true
+        m.videoPlayer.control = "stop"
+        m.isSwitchingStream = false
+        m.playerLoadingBox.visible = false
+        hintSuffix = " · Voltar: sair do player."
+        if totalS > 1 then hintSuffix = " · Esq/Dir: outra fonte · Voltar: sair."
+        m.osdSourceLbl.text = reasonTxt + " (codec/formato não suportado pela Roku)" + hintSuffix
+        m.playerOsd.visible = true
     end if
 end sub
 
@@ -1896,6 +2340,8 @@ sub playNextEpisodeNow()
 end sub
 
 sub onOsdTimer()
+    ' Never hide OSD while still connecting/buffering before playback begins
+    if m.playerLoadingBox.visible or not m.streamHasPlayed then return
     m.playerOsd.visible = false
 end sub
 
@@ -1909,6 +2355,7 @@ sub closePlayer()
     end if
 
     m.osdTimer.control = "stop"
+    m.playerWatchdogTimer.control = "stop"
     m.videoPlayer.control = "stop"
     m.videoPlayer.content = invalid
     m.skipPillGroup.visible = false
@@ -1994,6 +2441,20 @@ sub applyRemoteConfigObject(cfg as Object, srcLabel as String)
 
     if type(cfg.series_genres) = "roArray" and cfg.series_genres.Count() > 0 then
         cleanS = []
+        hasBcPrimary = false
+        for each g0 in cfg.series_genres
+            if type(g0) = "roAssociativeArray" and g0.id <> invalid and Left(g0.id.ToStr().Trim(), 3) = "bc_" then
+                hasBcPrimary = true
+                exit for
+            end if
+        end for
+        if not hasBcPrimary then
+            cleanS.Push({ id: "bc_bestcine_series", name: "BestCine" })
+            cleanS.Push({ id: "bc_bestcine_dorama", name: "Doramas" })
+            cleanS.Push({ id: "bc_bestcine_anime", name: "Animes" })
+            cleanS.Push({ id: "bc_bestcine_plat_crunchyroll", name: "Crunchyroll" })
+            cleanS.Push({ id: "bc_bestcine_plat_discovery", name: "Discovery" })
+        end if
         for each g in cfg.series_genres
             if type(g) = "roAssociativeArray" and g.id <> invalid and g.name <> invalid then
                 cleanS.Push({ id: g.id.ToStr().Trim(), name: g.name.ToStr().Trim() })
@@ -2013,7 +2474,7 @@ sub applyRemoteConfigObject(cfg as Object, srcLabel as String)
     if cfg.app_version <> invalid and type(cfg.app_version) = "roString" then
         remVer = cfg.app_version.Trim()
         curVer = BestCine_GetAppVersion()
-        if remVer <> "" and LCase(remVer) <> LCase(curVer) then
+        if remVer <> "" and BestCine_IsVersionNewer(remVer, curVer) then
             verMsg = "Nova versão disponível no GitHub: " + remVer + " (atual: " + curVer + ")"
             if noticeMsg <> "" then
                 noticeMsg = verMsg + " · " + noticeMsg
@@ -2046,7 +2507,7 @@ sub checkAppUpdateAlert(cfg as Object)
     if cfg = invalid or cfg.app_version = invalid or type(cfg.app_version) <> "roString" then return
     remVer = cfg.app_version.Trim()
     curVer = BestCine_GetAppVersion()
-    if remVer = "" or LCase(remVer) = LCase(curVer) then return
+    if remVer = "" or not BestCine_IsVersionNewer(remVer, curVer) then return
     sec = CreateObject("roRegistrySection", "BestCineRemote")
     if sec.Exists("dismissed_version") and sec.Read("dismissed_version") = remVer then return
     if m.top.dialog <> invalid or m.playerGroup.visible then return
@@ -2154,7 +2615,8 @@ sub onConfigUrlDialogBtn()
 end sub
 
 sub updateSettingsButtons()
-    for i = 0 to 6
+    refreshSourceFilterLabels()
+    for i = 0 to 7
         bg = m.top.findNode("setBg" + i.ToStr().Trim())
         if bg <> invalid then
             if m.focusZone = "settings" and i = m.settingsBtnIdx then
@@ -2411,7 +2873,7 @@ end sub
 function onKeyEvent(key as String, press as Boolean) as Boolean
     if not press then return false
 
-    ' 1. Episode picker overlay
+    ' 1. Episode & Season picker overlay (Rebuilt v1.1.29)
     if m.episodeOverlay.visible then
         if key = "back" then
             m.episodeOverlay.visible = false
@@ -2424,7 +2886,49 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             end if
             return true
         end if
-        return false
+
+        if m.epFocusArea = "seasons" then
+            if key = "left" then
+                if m.epSeasonIdx > 0 then
+                    m.epSeasonIdx = m.epSeasonIdx - 1
+                    m.epSeasonWinStart = adjustWindowStart(m.epSeasonIdx, m.epSeasonWinStart, m.epSeasonsList.Count())
+                    renderEpisodeSeasonPills()
+                    loadSelectedSeasonEpisodes()
+                end if
+                return true
+            else if key = "right" then
+                if m.epSeasonIdx < m.epSeasonsList.Count() - 1 then
+                    m.epSeasonIdx = m.epSeasonIdx + 1
+                    m.epSeasonWinStart = adjustWindowStart(m.epSeasonIdx, m.epSeasonWinStart, m.epSeasonsList.Count())
+                    renderEpisodeSeasonPills()
+                    loadSelectedSeasonEpisodes()
+                end if
+                return true
+            else if key = "down" or key = "OK" then
+                if m.currentEpisodes.Count() > 0 then
+                    m.epFocusArea = "episodes"
+                    renderEpisodeSeasonPills()
+                    m.episodeList.SetFocus(true)
+                end if
+                return true
+            end if
+            return true
+        else
+            if key = "up" and m.episodeList.itemFocused <= 0 and m.epSeasonsList.Count() > 0 then
+                m.epFocusArea = "seasons"
+                m.episodeList.SetFocus(false)
+                renderEpisodeSeasonPills()
+                m.epSeasonFocus.SetFocus(true)
+                return true
+            else if key = "left" and m.epSeasonsList.Count() > 1 then
+                m.epFocusArea = "seasons"
+                m.episodeList.SetFocus(false)
+                renderEpisodeSeasonPills()
+                m.epSeasonFocus.SetFocus(true)
+                return true
+            end if
+            return false
+        end if
     end if
 
     ' 2. Fullscreen Video Player (Skip Intro, Next Episode, Subtitles, Pause, Rewind/FF, Source Switch, Live Zap)
@@ -2479,10 +2983,12 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             cycleExternalSubtitle()
             return true
         else if key = "right" and m.currentStreams.Count() > 1 then
+            m.streamFailCount = 0
             m.currentStreamIdx = (m.currentStreamIdx + 1) mod m.currentStreams.Count()
             playCurrentStreamIndex()
             return true
         else if key = "left" and m.currentStreams.Count() > 1 then
+            m.streamFailCount = 0
             m.currentStreamIdx = (m.currentStreamIdx - 1 + m.currentStreams.Count()) mod m.currentStreams.Count()
             playCurrentStreamIndex()
             return true
@@ -2506,7 +3012,9 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         end if
         if m.detailFocusArea = "buttons" then
             if key = "left" then
-                if m.detailBtnIdx = 2 then
+                if m.detailBtnIdx = 3 then
+                    m.detailBtnIdx = 2
+                else if m.detailBtnIdx = 2 then
                     if m.detailHasBtn1 then
                         m.detailBtnIdx = 1
                     else
@@ -2526,6 +3034,8 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
                     end if
                 else if m.detailBtnIdx = 1 then
                     m.detailBtnIdx = 2
+                else if m.detailBtnIdx = 2 then
+                    m.detailBtnIdx = 3
                 end if
                 updateDetailButtonColors()
                 return true
@@ -2552,6 +3062,10 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
                         BestCine_ToggleFavorite(m.detailItem)
                         refreshDetailButtons()
                         refreshLibraryGrid()
+                    else if m.detailBtnIdx = 3 then
+                        BestCine_CycleSourceFilter()
+                        refreshSourceFilterLabels()
+                        refreshDetailButtons()
                     end if
                 end if
                 return true
@@ -2844,7 +3358,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
         return true
     end if
 
-    ' 7. Settings Buttons (Tab 7, buttons 0..6)
+    ' 7. Settings Buttons (Tab 7, buttons 0..7)
     if m.navIndex = 7 and m.focusZone = "settings" then
         if key = "up" then
             if m.settingsBtnIdx > 0 then
@@ -2853,7 +3367,7 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             end if
             return true
         else if key = "down" then
-            if m.settingsBtnIdx < 6 then
+            if m.settingsBtnIdx < 7 then
                 m.settingsBtnIdx = m.settingsBtnIdx + 1
                 updateSettingsButtons()
             end if
@@ -2865,16 +3379,20 @@ function onKeyEvent(key as String, press as Boolean) as Boolean
             if m.settingsBtnIdx = 0 then
                 loadBestCineCatalogs()
             else if m.settingsBtnIdx = 1 then
-                openChangelogOverlay(false, "", m.lastRemoteCfg)
+                BestCine_CycleSourceFilter()
+                refreshSourceFilterLabels()
+                updateSettingsButtons()
             else if m.settingsBtnIdx = 2 then
-                openConfigUrlDialog()
+                openChangelogOverlay(false, "", m.lastRemoteCfg)
             else if m.settingsBtnIdx = 3 then
-                openExtraTvAddonsDialog()
+                openConfigUrlDialog()
             else if m.settingsBtnIdx = 4 then
-                openM3uDialog()
+                openExtraTvAddonsDialog()
             else if m.settingsBtnIdx = 5 then
-                showLoginScreen()
+                openM3uDialog()
             else if m.settingsBtnIdx = 6 then
+                showLoginScreen()
+            else if m.settingsBtnIdx = 7 then
                 BestCine_ClearSession()
                 showLoginScreen()
             end if

@@ -9,6 +9,8 @@
         <field id="mediaId" type="string" />
         <field id="mediaType" type="string" />
         <field id="tmdbId" type="string" />
+        <field id="imdbId" type="string" />
+        <field id="seasonNum" type="integer" />
         <field id="genreId" type="string" />
         <field id="searchQuery" type="string" />
         <field id="m3uUrl" type="string" />

@@ -1,96 +1,63 @@
 # BestCine TV para Roku TV
 
-Cliente não oficial do **BestCine TV** desenvolvido em **BrightScript / SceneGraph** para dispositivos **Roku TV** e **Roku Express / Streaming Stick** (interface otimizada em Full HD 1080p, com fontes TrueType embutidas e compatibilidade total com **Roku OS 15.3+**).
+Cliente não oficial em **BrightScript / SceneGraph** para **Roku TV**, **Roku Express** e **Roku Streaming Stick**, com interface Full HD (1080p), login rápido via **QR Code**, **Guia TV ao Vivo**, **Jogos de Hoje**, **Filmes**, **Séries** e player nativo otimizado para o Roku OS.
 
 ---
 
-## Recursos
+## Novidades da v1.1.29
 
-- **Login por QR Code (Pareamento Rápido):** escaneie o QR Code na tela da TV pelo celular e autorize a conta em segundos, com suporte também a inserção manual do token (`bc_...`) e troca de servidor.
-- **Início & Continuar Assistindo:** destaque principal no topo com fileira automática de **Continuar Assistindo** (progresso salvo localmente para retomar filmes e episódios do ponto exato), além de Filmes Populares, Séries Populares, Lançamentos e TV ao Vivo.
-- **Guia TV ao Vivo & Provedores Extras:** grade completa de canais da conta com prioridade para as categorias oficiais **`Canais | ...`** do BestCine, barra de filtro limpa sem abas genéricas, diagnóstico técnico claro em caso de erro (com proteção automática do token) e suporte a **Provedores Extras de TV** via `manifest.json` e lista **M3U** complementar (posicionados ao final da régua de categorias).
-- **Jogos de Hoje (Multi-Esporte):** agenda esportiva no horário de Brasília (UTC-3) com filtros e contagem em tempo real para **Futebol, NBA, UFC / MMA, Fórmula 1** (com sessões traduzidas para o português), **Tênis** e **Futebol Am. (NFL)**, ordenação inteligente (**Ao Vivo → Próximos → Encerrados**) e detecção dos canais reais de transmissão via **FutebolnaTV** e **ESPN** com abertura direta no player.
-- **Ficha Técnica Completa:** ao selecionar filmes ou séries, abre uma tela de detalhes com nota (IMDb/TMDB), duração ou temporadas, gêneros, elenco, direção/criação, botões rápidos (*Continuar / Assistir / Recomeçar / Ver Episódios / Minha Lista*) e carrossel de **Títulos Similares & Recomendados**.
-- **Filmes e Séries:** catálogos em PT-BR com filtro por gêneros (*Populares, Lançamentos, Melhores, Ação, Comédia, Terror, Ficção, Animação, Drama, Crime, Em Alta e Sci-Fi*) e seletor de episódios com indicação de progresso salvo.
-- **Busca Unificada & Buscas Recentes:** pesquise filmes, séries, canais ao vivo e jogos/esportes em um só lugar, com barra de **Buscas Recentes** para seleção rápida em 1 clique e botão para limpar o histórico.
-- **Biblioteca (Favoritos):** salve seus canais e títulos preferidos diretamente na TV.
-- **Player Nativo Aprimorado:**
-  - Selos de qualidade no OSD (**4K, 1080p, 720p, HDR10, Dolby Vision, Atmos e WEB-DL**).
-  - Barra de progresso, pausa e avanço/retrocesso rápido de **15 segundos** (`Rewind` / `FastForward`).
-  - **Pular Abertura** e **Próximo Episódio** automáticos (via IntroDB e TheIntroDB) com atalho flutuante na tela.
-  - **Legendas externas** via OpenSubtitles v3 (alternância pela tecla `*` durante a reprodução).
-  - Troca de fonte/servidor com fallback automático em caso de erro e troca rápida de canais ao vivo (zapping).
-- **Configuração Remota, Novidades & Ajustes:** leitura automática do `config.json` via GitHub com modal de **Atualização e Novidades** em cards, diagnóstico de conexão com proteção do token pessoal e gerenciamento completo da conta.
-
----
-
-## Como instalar na Roku TV (Modo Desenvolvedor)
-
-### 1. Baixe o pacote pronto
-Acesse a aba **[Releases](https://github.com/Killerman47/Bestcine-tv-roku/releases)** deste repositório e baixe o arquivo **`bestcine-roku-tv.zip`** da versão mais recente.
-
-> **Importante:** não descompacte o `.zip` antes de enviar para a Roku.
-
-### 2. Ative o Modo Desenvolvedor na Roku
-No controle remoto da Roku, pressione a sequência abaixo rapidamente:
-
-1. **Home (Casinha)** — 3x
-2. **Cima** — 2x
-3. **Direita** — 1x
-4. **Esquerda** — 1x
-5. **Direita** — 1x
-6. **Esquerda** — 1x
-7. **Direita** — 1x
-
-Na tela que abrir:
-- Anote o **endereço IP** exibido (ex.: `192.168.0.15`).
-- Clique em **Enable installer and restart** e aceite os termos.
-- Crie uma senha para o usuário `rokudev` (guarde essa senha).
-
-### 3. Envie o aplicativo pelo navegador
-1. No computador ou celular conectado ao mesmo Wi-Fi da TV, abra o navegador e acesse `http://<IP-DA-ROKU>`.
-2. Faça login com usuário `rokudev` e a senha que você criou.
-3. Em **Upload**, selecione o arquivo `bestcine-roku-tv.zip` e clique em **Install** (ou **Replace** se estiver atualizando).
-4. O app **BestCine TV** abrirá automaticamente na TV.
+* **Reprodutor de vídeo muito mais estável:**
+  * Card central de carregamento com barra de progresso real (`bufferingStatus`) — filmes pesados em alta qualidade (1080p/4K) não são mais interrompidos enquanto o buffer estiver avançando.
+  * **Sondagem automática de formato (`MP4` → `HLS` → `MKV`)** no mesmo servidor antes de pular para a fonte seguinte, evitando erros de contêiner em links sem extensão.
+  * Priorização inteligente para decodificação nativa da Roku (**HLS / MP4 / 1080p / WEB-DL** antes de arquivos **REMUX / MKV / DTS / TrueHD**).
+* **Estrutura de Séries totalmente refeita (baseada no app oficial `1.1.20`):**
+  * Catálogos oficiais do BestCine no topo da aba **Séries** (**BestCine**, **Doramas**, **Animes**, **Crunchyroll** e **Discovery**) além dos gêneros do TMDB em PT-BR.
+  * Nova tela de **Temporadas e Episódios** com barra horizontal para temporadas ilimitadas, carregamento sob demanda com cache local e painel de prévia com miniatura, duração e sinopse do episódio.
+  * Resolução multi-ID (`IMDb`, `TMDB`, `TVDB`, `ARM`) e suporte a links indiretos (`clientResolve`).
+* **Filtros rápidos persistentes de fontes:**
+  * Escolha e salve entre sessões o seu perfil preferido (**Automático Roku**, **Dublado / PT-BR**, **Legendado**, **Preferir 1080p** ou **Preferir 4K**) direto em **Ajustes** ou na **Ficha Técnica**.
+* **Calibração automática de relógio e cliente `BestCine-TV/1.1.20`:**
+  * Leitura automática do cabeçalho HTTP `Date:` para compensar relógios desajustados na assinatura HMAC (evitando erros `403`).
+* **Jogos de Hoje ampliado:**
+  * Suporte ampliado para até **260 eventos** diários (Futebol, NBA, UFC/MMA, Fórmula 1 com sessões em português, Tênis e NFL) e leitor ESPN/F1 reforçado.
 
 ---
 
-## Como fazer login no aplicativo
+## Aviso importante sobre Séries na Roku TV (Torrents / P2P)
 
-1. Abra o **BestCine TV** na Roku.
-2. Aponte a câmera do celular para o **QR Code** na tela e toque em **Autorizar TV** (ou digite o código exibido no navegador).
-3. Aguarde a confirmação automática — seus canais, jogos e catálogos serão carregados na hora.
+> **Limitação da plataforma Roku OS:** Diferente de Android TV e Desktop, as TVs Roku **não suportam reprodução via Torrent / P2P** nem execução de clientes BitTorrent em segundo plano.
+>
+> Por esse motivo, **algumas séries (ou episódios específicos) que utilizam exclusivamente fontes via Torrent (`infoHash`) não podem ser reproduzidas na Roku TV**. Quando isso ocorrer, o aplicativo exibirá o aviso diretamente no player (`Apenas X fontes P2P/Torrent (incompatível com Roku)`). Dê preferência às séries dos catálogos **BestCine**, **Doramas** e **Animes** com servidores HTTP/HLS/MP4 diretos.
 
 ---
 
-## Comandos do Controle Remoto
+## Principais Recursos
 
-| Tecla | Ação |
+* **Pareamento rápido via QR Code** (ou inserção manual do token `bc_...`) com sessão persistente entre atualizações.
+* **Guia de TV ao Vivo** priorizando categorias `Canais | ` do BestCine, suporte a listas **M3U** complementares e **Add-ons extras (`manifest.json`)**.
+* **Jogos de Hoje** no horário de Brasília (UTC-3) com placares ao vivo, canais reais via FutebolnaTV/ESPN e atalho direto para assistir.
+* **Ficha Técnica completa** (notas IMDb/TMDB, elenco, direção, títulos similares), **Continuar Assistindo**, **Pular Abertura**, **Próximo Episódio**, selos de qualidade (`4K`, `1080p`, `HDR10`, `Dolby Vision`, `Atmos`, `WEB-DL`) e **legendas OpenSubtitles (`*`)**.
+* **Sincronização remota via `config.json`** e modal de **Novidades da Versão** direto no app.
+
+---
+
+## Como instalar ou atualizar (Modo Desenvolvedor)
+
+1. Baixe o arquivo **`bestcine-roku-tv.zip`** na aba [**Releases**](https://github.com/Killerman47/Bestcine-tv-roku/releases).
+2. Ative o **Modo Desenvolvedor** na sua Roku TV (no controle remoto: `Home 3x`, `Cima 2x`, `Direita`, `Esquerda`, `Direita`, `Esquerda`, `Direita`) e anote o **IP da TV** e a senha criada.
+3. No navegador do computador ou celular (na mesma rede Wi-Fi), acesse `http://IP-DA-SUA-TV` e faça login com usuário `rokudev` e sua senha.
+4. Clique em **Upload**, selecione o arquivo **`bestcine-roku-tv.zip`** e clique em **Install** (primeira instalação) ou **Replace** (atualização — sua conta, favoritos e histórico continuam salvos).
+
+---
+
+## Controles no Player
+
+| Botão no controle Roku | Ação |
 | :--- | :--- |
-| **Setas (Cima / Baixo / Esq / Dir)** | Navega pelo menu lateral, barra de categorias, buscas recentes, grades e ficha técnica |
-| **OK** | Abre o canal, os canais de transmissão do jogo ou a ficha técnica; no player, exibe/oculta o OSD ou aciona **Pular Abertura** / **Próximo Episódio** |
-| **Voltar** | Volta da grade para as categorias, fecha overlays/ficha técnica ou encerra o player salvando o progresso |
-| **`*` (Opções)** | Volta ao menu lateral de qualquer tela; **no player**, ativa ou alterna legendas externas (OpenSubtitles) |
-| **Play / Pause (no player)** | Pausa ou retoma a reprodução em filmes e séries |
-| **Rewind / FastForward (no player)** | Retrocede ou avança **15 segundos** em filmes e séries |
-| **Esquerda / Direita (no player)** | Troca a fonte/servidor do vídeo atual |
-| **Cima / Baixo (no player)** | Troca de canal ao vivo (zapping) |
-
----
-
-## Estrutura do Projeto
-
-```text
-├── manifest               # Metadados, versão e ícones do canal Roku
-├── config.json            # Configuração remota lida pela TV (versão, servidor, gêneros, add-ons e changelog)
-├── source/
-│   ├── main.brs           # Ponto de entrada do app
-│   ├── QrCode.brs         # Gerador nativo de QR Code em BrightScript
-│   └── SessionUtils.brs   # Sessão, favoritos, progresso, buscas recentes, add-ons, diagnóstico seguro e HMAC
-├── components/
-│   ├── MainScene.*        # Interface principal, Jogos de Hoje, ficha técnica, novidades, filtros e player
-│   ├── LoginScreen.*      # Tela de pareamento por QR Code
-│   ├── ApiTask.*          # Chamadas HTTP assíncronas (BestCine, FutebolnaTV, ESPN, TMDB, IntroDB e OpenSubtitles)
-│   └── PosterItem.*       # Card adaptativo para canais ao vivo, jogos esportivos e pôsteres
-├── fonts/                 # Fontes TrueType embutidas (Regular.ttf e Bold.ttf) para Roku OS 15.3+
-└── images/                # Ícones, splash screen, cards de modalidades esportivas e selos de qualidade (4K, HDR, IMDb, etc.)
+| **OK** | Exibir/ocultar barra (OSD), **Pular Abertura** ou **Próximo Episódio** quando o aviso aparecer |
+| **Esquerda / Direita** | Trocar manualmente de servidor/fonte alternativa |
+| **Cima / Baixo** | Zapping rápido de canal (TV ao Vivo) |
+| **Play / Pause** | Pausar ou retomar (Filmes e Séries) |
+| **Rewind / Fast Forward** | Voltar ou avançar **15 segundos** |
+| **Asterisco (`*`)** | Ativar/alternar legendas externas (OpenSubtitles) |
+| **Voltar (`Back`)** | Sair do player e salvar progresso em **Continuar Assistindo** |
